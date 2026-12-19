@@ -25,6 +25,8 @@ data class PipboyUiState(
     val themeStyle: PipboyThemeStyle = PipboyThemeStyle.GREEN,
     val isEnglish: Boolean = false,
     val selectedCountry: String = "DE",
+    val isAlarmActive: Boolean = false,
+    val isDailyCheckinNeeded: Boolean = false,
     val customR: Int = 0,
     val customG: Int = 255,
     val customB: Int = 102,
@@ -59,20 +61,14 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun loadDataFromRepository() {
         val todayStr = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
-        var hp = repository.currentHp
-
-        // Automatic 100% LP Reset when a new day starts!
-        if (repository.lastLoginDate != todayStr) {
-            hp = repository.maxHp
-            repository.currentHp = hp
-            repository.lastLoginDate = todayStr
-        }
+        val checkinNeeded = (repository.lastLoginDate != todayStr && repository.isLoggedIn)
 
         _uiState.update {
             it.copy(
                 themeStyle = repository.themeStyle,
                 isEnglish = repository.isEnglish,
                 selectedCountry = repository.selectedCountry,
+                isDailyCheckinNeeded = checkinNeeded,
                 customR = repository.customR,
                 customG = repository.customG,
                 customB = repository.customB,
@@ -80,7 +76,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                 vaultNumber = repository.vaultNumber,
                 isLoggedIn = repository.isLoggedIn,
                 lowEnergyMode = repository.lowEnergyMode,
-                currentHp = hp,
+                currentHp = repository.currentHp,
                 maxHp = repository.maxHp,
                 currentAp = repository.currentAp,
                 maxAp = repository.maxAp,
@@ -98,11 +94,14 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
 
     fun login(name: String, vault: String, country: String) {
         val autoEnglish = country == "UK" || country == "US"
+        val todayStr = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
+
         repository.userName = name
         repository.vaultNumber = vault
         repository.selectedCountry = country
         repository.isEnglish = autoEnglish
         repository.isLoggedIn = true
+        repository.lastLoginDate = todayStr
 
         _uiState.update {
             it.copy(
@@ -110,7 +109,25 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                 vaultNumber = vault,
                 selectedCountry = country,
                 isEnglish = autoEnglish,
-                isLoggedIn = true
+                isLoggedIn = true,
+                isDailyCheckinNeeded = false
+            )
+        }
+    }
+
+    fun confirmDailyLpCheckin(startingHp: Int) {
+        val todayStr = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
+        val autoLowEnergy = startingHp <= 30
+
+        repository.currentHp = startingHp
+        repository.lastLoginDate = todayStr
+        if (autoLowEnergy) repository.lowEnergyMode = true
+
+        _uiState.update {
+            it.copy(
+                currentHp = startingHp,
+                lowEnergyMode = if (autoLowEnergy) true else it.lowEnergyMode,
+                isDailyCheckinNeeded = false
             )
         }
     }
@@ -133,6 +150,29 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(selectedCountry = country, isEnglish = autoEnglish) }
     }
 
+    fun triggerAlarm() {
+        _uiState.update { it.copy(isAlarmActive = true) }
+    }
+
+    /**
+     * Stops the siren alarm and automatically deletes expired/consumed rewards from the list!
+     */
+    fun stopAlarm() {
+        val updatedRewards = _uiState.value.rewards.filterNot { r ->
+            r.isClaimed && r.remainingSeconds <= 0L
+        }
+        repository.saveRewards(updatedRewards)
+
+        _uiState.update {
+            it.copy(
+                isAlarmActive = false,
+                rewards = updatedRewards
+            )
+        }
+    }
+
+    fun exportBackupJson(): String = repository.exportToJson()
+
     fun saveRgbThemeOnly(r: Int, g: Int, b: Int) {
         val isStandardGreen = r == 0 && g == 255 && b == 102
         val style = if (isStandardGreen) PipboyThemeStyle.GREEN else PipboyThemeStyle.CUSTOM
@@ -151,7 +191,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearAllData() {
         repository.clearAll()
-        _uiState.value = PipboyUiState(isLoggedIn = false, isEnglish = false, selectedCountry = "DE")
+        loadDataFromRepository()
     }
 
     fun selectTab(tab: PipboyTab) {
@@ -176,7 +216,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(currentAp = max) }
     }
 
-    // --- Quest Live Timer ---
+    // --- Quest Live Timer (Fully Persisted) ---
     fun startQuestTimer(questId: String) {
         val updated = _uiState.value.quests.map { q ->
             if (q.id == questId) {
@@ -186,6 +226,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                 )
             } else q
         }
+        repository.saveQuests(updated)
         _uiState.update { it.copy(quests = updated) }
     }
 
@@ -196,6 +237,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                 q.copy(isRunning = false, elapsedSeconds = elapsed)
             } else q
         }
+        repository.saveQuests(updated)
         _uiState.update { it.copy(quests = updated) }
     }
 
@@ -206,6 +248,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                     q.copy(elapsedSeconds = q.elapsedSeconds + 1)
                 } else q
             }
+            repository.saveQuests(updated)
             _uiState.update { it.copy(quests = updated) }
         }
     }
@@ -380,12 +423,21 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(journalEntries = updated) }
     }
 
+    // --- Reward claiming & live countdown timers ---
     fun claimReward(reward: SelfCareReward) {
         if (_uiState.value.caps >= reward.costCaps && !reward.isClaimed) {
             val newCaps = _uiState.value.caps - reward.costCaps
             val newHp = (_uiState.value.currentHp + 15).coerceAtMost(_uiState.value.maxHp)
+            val initialSeconds = (reward.durationMinutes * 60L).coerceAtLeast(10L)
+
             val updatedRewards = _uiState.value.rewards.map { r ->
-                if (r.id == reward.id) r.copy(isClaimed = true) else r
+                if (r.id == reward.id) {
+                    r.copy(
+                        isClaimed = true,
+                        isTimerRunning = true,
+                        remainingSeconds = initialSeconds
+                    )
+                } else r
             }
 
             repository.caps = newCaps
@@ -397,6 +449,31 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                     caps = newCaps,
                     currentHp = newHp,
                     rewards = updatedRewards
+                )
+            }
+        }
+    }
+
+    fun tickRewardTimers() {
+        var alarmTriggered = false
+        val updatedRewards = _uiState.value.rewards.map { r ->
+            if (r.isTimerRunning && r.remainingSeconds > 0L) {
+                val nextSec = r.remainingSeconds - 1L
+                if (nextSec <= 0L) {
+                    alarmTriggered = true
+                    r.copy(remainingSeconds = 0L, isTimerRunning = false)
+                } else {
+                    r.copy(remainingSeconds = nextSec)
+                }
+            } else r
+        }
+
+        if (updatedRewards != _uiState.value.rewards || alarmTriggered) {
+            repository.saveRewards(updatedRewards)
+            _uiState.update {
+                it.copy(
+                    rewards = updatedRewards,
+                    isAlarmActive = if (alarmTriggered) true else it.isAlarmActive
                 )
             }
         }

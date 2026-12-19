@@ -39,10 +39,12 @@ import com.example.pipboyenergy.data.model.SelfCareReward
 import com.example.pipboyenergy.data.model.SurvivalHabit
 import com.example.pipboyenergy.ui.components.PipboyButton
 import com.example.pipboyenergy.ui.components.PipboyCard
+import com.example.pipboyenergy.ui.components.PipboyProgressBar
 import com.example.pipboyenergy.ui.components.SectionChip
 import com.example.pipboyenergy.ui.theme.LocalPipboyColors
 import com.example.pipboyenergy.ui.theme.PipboyTypography
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 @Composable
 fun ItemsScreen(
@@ -55,7 +57,9 @@ fun ItemsScreen(
     onDeleteSurvivalHabit: (String) -> Unit,
     onClaimReward: (SelfCareReward) -> Unit,
     onAddReward: (SelfCareReward) -> Unit,
-    onDeleteReward: (String) -> Unit
+    onDeleteReward: (String) -> Unit,
+    onTriggerAlarm: () -> Unit,
+    onTickRewardTimers: () -> Unit
 ) {
     val pipboyColors = LocalPipboyColors.current
     val strings = PipboyStrings(isEnglish)
@@ -66,12 +70,21 @@ fun ItemsScreen(
     var showAddRewardDialog by remember { mutableStateOf(false) }
     var showAddHabitDialog by remember { mutableStateOf(false) }
 
+    // Live Ticker for Claimed Reward Countdown Timers
+    val hasRunningRewardTimer = rewards.any { it.isTimerRunning && it.remainingSeconds > 0L }
+    LaunchedEffect(hasRunningRewardTimer) {
+        while (hasRunningRewardTimer) {
+            delay(1000)
+            onTickRewardTimers()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(12.dp)
     ) {
-        // Top Navigation Tabs: INVENTORY vs CAPS SHOP (No parentheses count!)
+        // Top Navigation Tabs: INVENTORY vs CAPS SHOP
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -133,16 +146,18 @@ fun ItemsScreen(
 
                     // Survival Habits list
                     items(survivalHabits, key = { it.id }) { habit ->
+                        val cardColor = if (habit.isCompleted) pipboyColors.textDim else pipboyColors.primary
+
                         PipboyCard(
                             title = habit.title,
                             badgeText = "+${habit.lpRestoration} LP",
-                            borderColor = if (habit.isCompleted) pipboyColors.textDim else pipboyColors.primary
+                            borderColor = cardColor
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     text = habit.description,
                                     style = PipboyTypography.bodyMedium,
-                                    color = if (habit.isCompleted) pipboyColors.textDim else pipboyColors.primary,
+                                    color = cardColor,
                                     textDecoration = if (habit.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                                 )
 
@@ -234,6 +249,8 @@ fun ItemsScreen(
 
             1 -> {
                 // Caps Shop & Rewards
+                val claimedRewards = rewards.filter { it.isClaimed }
+
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -265,27 +282,96 @@ fun ItemsScreen(
                                 style = PipboyTypography.bodyMedium,
                                 color = pipboyColors.primary
                             )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            PipboyButton(
+                                text = if (isEnglish) "🚨 TEST ATOMIC SIREN & HACKING MINIGAME" else "🚨 TEST SIRENE & HACKING MINIGAME",
+                                onClick = onTriggerAlarm,
+                                modifier = Modifier.fillMaxWidth(),
+                                isWarning = true
+                            )
                         }
                     }
 
+                    // Prominent Active Claimed Rewards & Timers Section!
+                    if (claimedRewards.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = if (isEnglish) "> ACTIVE REWARDS & TIMERS:" else "> AKTIVE BELOHNUNGEN & TIMER:",
+                                style = PipboyTypography.titleMedium,
+                                color = pipboyColors.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        items(claimedRewards, key = { "claimed_${it.id}" }) { reward ->
+                            val totalSecs = (reward.durationMinutes * 60L).coerceAtLeast(1L)
+                            val remainingSecs = reward.remainingSeconds
+                            val mins = remainingSecs / 60
+                            val secs = remainingSecs % 60
+                            val timeStr = String.format(Locale.getDefault(), "%02d:%02d", mins, secs)
+                            val progress = (remainingSecs.toFloat() / totalSecs.toFloat()).coerceIn(0f, 1f)
+
+                            PipboyCard(
+                                title = "⏱️ ${reward.title}",
+                                badgeText = if (remainingSecs > 0L) "LÄUFT" else "ABGELAUFEN",
+                                borderColor = if (remainingSecs > 0L) pipboyColors.primary else pipboyColors.warning
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = if (remainingSecs > 0L)
+                                            (if (isEnglish) "Enjoy your reward! Siren will alarm when time is up." else "Genieße deine Belohnung! Die Atom-Sirene meldet sich bei Ablauf.")
+                                        else
+                                            (if (isEnglish) "TIME IS UP! Solve the Terminal Minigame to stop the siren." else "ZEIT ABGELAUFEN! Löse das Terminal Minigame um die Sirene zu stoppen."),
+                                        style = PipboyTypography.bodyMedium,
+                                        color = pipboyColors.primary
+                                    )
+
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    PipboyProgressBar(
+                                        progress = progress,
+                                        label = "RESTZEIT: $timeStr MIN",
+                                        barColor = if (remainingSecs <= 30L) pipboyColors.warning else pipboyColors.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Text(
+                            text = if (isEnglish) "> AVAILABLE REWARDS IN SHOP:" else "> VERFÜGBARE BELOHNUNGEN IM SHOP:",
+                            style = PipboyTypography.labelSmall,
+                            color = pipboyColors.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    // Available Rewards List (Unified Pip-Boy Phosphor Font Color!)
                     items(rewards, key = { it.id }) { reward ->
                         val canAfford = caps >= reward.costCaps
+                        val cardTextColor = if (reward.isClaimed) pipboyColors.textDim else pipboyColors.primary
+
                         PipboyCard(
                             title = reward.title,
                             badgeText = "${reward.costCaps} ${strings.capsUnit} | ⏱️ ${reward.durationMinutes} MIN",
-                            borderColor = if (reward.isClaimed) pipboyColors.textDim else if (canAfford) pipboyColors.primary else pipboyColors.dark
+                            borderColor = cardTextColor
                         ) {
-                            Text(
-                                text = reward.description,
-                                style = PipboyTypography.bodyMedium,
-                                color = pipboyColors.primary
-                            )
+                            if (reward.description.isNotEmpty()) {
+                                Text(
+                                    text = reward.description,
+                                    style = PipboyTypography.bodyMedium,
+                                    color = cardTextColor
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
 
-                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "${strings.rewardDuration} ${reward.durationMinutes} Minuten",
                                 style = PipboyTypography.labelSmall,
-                                color = pipboyColors.secondary,
+                                color = cardTextColor,
                                 fontWeight = FontWeight.Bold
                             )
 
@@ -378,6 +464,7 @@ fun BreathingToolCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Instruction guide for beginners
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -391,7 +478,7 @@ fun BreathingToolCard(
                     else
                         "📖 ANLEITUNG: Setze dich bequem hin. Folge dem Rhythmus: 4 Sekunden einatmen, 4 Sekunden anhalten, 4 Sekunden ausatmen. Dies aktiviert den Vagusnerv und senkt Stress sofort.",
                     style = PipboyTypography.labelSmall,
-                    color = pipboyColors.secondary
+                    color = pipboyColors.primary
                 )
             }
 
@@ -409,7 +496,7 @@ fun BreathingToolCard(
             Text(
                 text = "$secondsLeft",
                 style = PipboyTypography.displayLarge,
-                color = pipboyColors.secondary,
+                color = pipboyColors.primary,
                 fontWeight = FontWeight.Bold
             )
 
@@ -450,14 +537,14 @@ fun GroundingToolCard(
     PipboyCard(
         title = "5-4-3-2-1 GROUNDING",
         badgeText = "STEP ${currentStepIndex + 1}/5",
-        borderColor = pipboyColors.secondary
+        borderColor = pipboyColors.primary
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(pipboyColors.dark)
-                    .border(1.dp, pipboyColors.secondary)
+                    .border(1.dp, pipboyColors.primary)
                     .padding(8.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -473,7 +560,7 @@ fun GroundingToolCard(
                         else
                             "Bei Stress oder Panik drehen sich die Gedanken oft im Kreis. Diese Methode holt dein Gehirn sanft aus den Sorgen zurück ins 'Hier und Jetzt', indem sie deine 5 Sinne nacheinander aktiviert. Nimm dir für jeden Schritt kurz Zeit!",
                         style = PipboyTypography.labelSmall,
-                        color = pipboyColors.secondary
+                        color = pipboyColors.primary
                     )
                 }
             }
@@ -605,6 +692,10 @@ fun AddSurvivalHabitDialog(
     }
 }
 
+/**
+ * Dialog for creating a custom reward.
+ * Cost in Caps is AUTOMATICALLY calculated based on duration (10 + 1 Cap per minute) for game balance!
+ */
 @Composable
 fun AddRewardDialog(
     strings: PipboyStrings,
@@ -615,7 +706,9 @@ fun AddRewardDialog(
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var durationText by remember { mutableStateOf("15") }
-    var capsCostText by remember { mutableStateOf("25") }
+
+    val durationMins = durationText.toIntOrNull() ?: 15
+    val calculatedCost = (10 + durationMins).coerceIn(10, 300)
 
     Dialog(onDismissRequest = onDismiss) {
         Box(
@@ -673,19 +766,24 @@ fun AddRewardDialog(
                     )
                 )
 
-                OutlinedTextField(
-                    value = capsCostText,
-                    onValueChange = { input -> capsCostText = input.filter { it.isDigit() } },
-                    label = { Text(strings.capsCost, style = PipboyTypography.labelSmall) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
+                // Informational Box showing automatic calculated cost based on duration
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(pipboyColors.dark)
+                        .border(1.dp, pipboyColors.primary)
+                        .padding(8.dp)
+                ) {
+                    Text(
+                        text = if (strings.isEnglish)
+                            "AUTOMATIC COST: $calculatedCost CAPS ($durationMins Min)"
+                        else
+                            "AUTOMATISCHE KOSTEN: $calculatedCost KRONKORKEN ($durationMins Min)",
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.primary,
+                        fontWeight = FontWeight.Bold
                     )
-                )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -702,9 +800,7 @@ fun AddRewardDialog(
                         text = strings.save,
                         onClick = {
                             if (title.isNotBlank()) {
-                                val cost = capsCostText.toIntOrNull() ?: 25
-                                val duration = durationText.toIntOrNull() ?: 15
-                                onSave(SelfCareReward(title = title.trim(), description = description.trim(), durationMinutes = duration, costCaps = cost))
+                                onSave(SelfCareReward(title = title.trim(), description = description.trim(), durationMinutes = durationMins, costCaps = calculatedCost))
                             }
                         },
                         enabled = title.isNotBlank()

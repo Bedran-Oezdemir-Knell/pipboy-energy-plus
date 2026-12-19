@@ -1,6 +1,7 @@
 package com.example.pipboyenergy
 
 import android.graphics.Color as AndroidColor
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,12 +25,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.example.pipboyenergy.data.model.PipboyTab
+import com.example.pipboyenergy.ui.components.DailyLpCheckinDialog
 import com.example.pipboyenergy.ui.components.PipboyTabBar
 import com.example.pipboyenergy.ui.components.PipboyTopHeader
 import com.example.pipboyenergy.ui.components.ScanlineOverlay
+import com.example.pipboyenergy.ui.components.TerminalHackingDialog
 import com.example.pipboyenergy.ui.components.VaultTecSplashScreen
 import com.example.pipboyenergy.ui.components.WelcomeLoginDialog
 import com.example.pipboyenergy.ui.screens.DataScreen
@@ -61,8 +66,40 @@ class MainActivity : ComponentActivity() {
             setContent {
                 val uiState by viewModel.uiState.collectAsState()
                 var isLoading by remember { mutableStateOf(true) }
+                val context = LocalContext.current
+                var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
 
-                // Dynamic background color matching the active theme (Green or Custom RGB)
+                // Manage Atomic Siren Sound Loop when Alarm is triggered (seeks to second 4 to skip silence!)
+                LaunchedEffect(uiState.isAlarmActive) {
+                    if (uiState.isAlarmActive) {
+                        try {
+                            mediaPlayer?.release()
+                            mediaPlayer = MediaPlayer.create(context, R.raw.siren).apply {
+                                isLooping = true
+                                seekTo(4000) // Skip first 4 quiet seconds!
+                                start()
+                            }
+                        } catch (_: Exception) {}
+                    } else {
+                        try {
+                            mediaPlayer?.stop()
+                            mediaPlayer?.release()
+                        } catch (_: Exception) {}
+                        mediaPlayer = null
+                    }
+                }
+
+                DisposableEffect(Unit) {
+                    onDispose {
+                        try {
+                            mediaPlayer?.stop()
+                            mediaPlayer?.release()
+                        } catch (_: Exception) {}
+                        mediaPlayer = null
+                    }
+                }
+
+                // Dynamic background color matching active theme
                 val rootBgColor = when (uiState.themeStyle) {
                     PipboyThemeStyle.GREEN -> AndroidColor.parseColor("#0E381A")
                     PipboyThemeStyle.CUSTOM -> AndroidColor.rgb(
@@ -184,7 +221,9 @@ class MainActivity : ComponentActivity() {
                                                     onDeleteSurvivalHabit = { viewModel.deleteSurvivalHabit(it) },
                                                     onClaimReward = { viewModel.claimReward(it) },
                                                     onAddReward = { viewModel.addReward(it) },
-                                                    onDeleteReward = { viewModel.deleteReward(it) }
+                                                    onDeleteReward = { viewModel.deleteReward(it) },
+                                                    onTriggerAlarm = { viewModel.triggerAlarm() },
+                                                    onTickRewardTimers = { viewModel.tickRewardTimers() }
                                                 )
                                                 PipboyTab.SETTINGS -> SettingsScreen(
                                                     currentThemeStyle = uiState.themeStyle,
@@ -199,6 +238,7 @@ class MainActivity : ComponentActivity() {
                                                     onUpdateCountry = { viewModel.updateCountry(it) },
                                                     onSaveRgbTheme = { r, g, b -> viewModel.saveRgbThemeOnly(r, g, b) },
                                                     onUpdateProfile = { name, vault -> viewModel.updateProfile(name, vault) },
+                                                    onExportBackup = { viewModel.exportBackupJson() },
                                                     onLogout = { viewModel.logout() },
                                                     onClearData = { viewModel.clearAllData() }
                                                 )
@@ -215,6 +255,22 @@ class MainActivity : ComponentActivity() {
                                         initialCountry = uiState.selectedCountry,
                                         isEnglish = uiState.isEnglish,
                                         onLogin = { name, vault, country -> viewModel.login(name, vault, country) }
+                                    )
+                                }
+
+                                // Daily LP Check-in Dialog (Prompts user every new day on first app launch!)
+                                if (uiState.isLoggedIn && uiState.isDailyCheckinNeeded) {
+                                    DailyLpCheckinDialog(
+                                        isEnglish = uiState.isEnglish,
+                                        onConfirmLp = { startingLp -> viewModel.confirmDailyLpCheckin(startingLp) }
+                                    )
+                                }
+
+                                // Fallout Terminal Hacking Minigame Overlay when Siren Alarm is Active!
+                                if (uiState.isAlarmActive) {
+                                    TerminalHackingDialog(
+                                        isEnglish = uiState.isEnglish,
+                                        onSolveMinigame = { viewModel.stopAlarm() }
                                     )
                                 }
                             }

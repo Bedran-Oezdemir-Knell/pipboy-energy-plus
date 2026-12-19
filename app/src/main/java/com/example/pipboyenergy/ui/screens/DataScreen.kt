@@ -1,5 +1,6 @@
 package com.example.pipboyenergy.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.pipboyenergy.data.model.JournalEntry
@@ -163,6 +165,16 @@ fun DataScreen(
                         }
                     }
 
+                    // Retro Vault-Tec Mood Trends Canvas Graph!
+                    if (moodLogs.isNotEmpty()) {
+                        item {
+                            RetroMoodCanvasGraph(
+                                moodLogs = moodLogs,
+                                isEnglish = isEnglish
+                            )
+                        }
+                    }
+
                     item {
                         Text(
                             text = strings.pastProtocols,
@@ -179,7 +191,7 @@ fun DataScreen(
                             badgeText = "${strings.wellbeingState}: ${log.moodLevel}/5"
                         ) {
                             Text(
-                                text = "${strings.wellbeingState}: ${status.title}",
+                                text = "${strings.wellbeingState}: ${status.getTitle(isEnglish)}",
                                 style = PipboyTypography.labelSmall,
                                 color = pipboyColors.secondary
                             )
@@ -250,6 +262,57 @@ fun DataScreen(
                                 color = pipboyColors.primary
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RetroMoodCanvasGraph(
+    moodLogs: List<MoodLog>,
+    isEnglish: Boolean
+) {
+    val pipboyColors = LocalPipboyColors.current
+    val logs = moodLogs.takeLast(7)
+
+    PipboyCard(
+        title = if (isEnglish) "7-DAY WELLBEING TREND" else "7-TAGE STIMMUNGS-TREND",
+        badgeText = "ANALYSIS"
+    ) {
+        Column {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(90.dp)
+                    .background(pipboyColors.dark)
+                    .border(1.dp, pipboyColors.primary)
+                    .padding(8.dp)
+            ) {
+                if (logs.size >= 2) {
+                    val widthStep = size.width / (logs.size - 1).coerceAtLeast(1)
+                    val points = logs.mapIndexed { index, log ->
+                        val x = index * widthStep
+                        val y = size.height - ((log.moodLevel.toFloat() / 5f) * size.height)
+                        Offset(x, y)
+                    }
+
+                    for (i in 0 until points.size - 1) {
+                        drawLine(
+                            color = pipboyColors.primary,
+                            start = points[i],
+                            end = points[i + 1],
+                            strokeWidth = 3f
+                        )
+                    }
+
+                    points.forEach { pt ->
+                        drawCircle(
+                            color = pipboyColors.primary,
+                            radius = 6f,
+                            center = pt
+                        )
                     }
                 }
             }

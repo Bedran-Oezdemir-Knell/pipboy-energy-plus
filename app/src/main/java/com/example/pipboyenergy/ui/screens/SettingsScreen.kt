@@ -55,6 +55,7 @@ fun SettingsScreen(
     onUpdateCountry: (String) -> Unit,
     onSaveRgbTheme: (Int, Int, Int) -> Unit,
     onUpdateProfile: (String, String) -> Unit,
+    onExportBackup: () -> String,
     onLogout: () -> Unit,
     onClearData: () -> Unit
 ) {
@@ -266,6 +267,33 @@ fun SettingsScreen(
                     focusedTextColor = pipboyColors.primary,
                     unfocusedTextColor = pipboyColors.primary
                 )
+            )
+        }
+
+        // JSON Backup Export Card
+        PipboyCard(
+            title = if (isEnglish) "DATA BACKUP (JSON)" else "DATEN-SICHERUNG (JSON)",
+            badgeText = "BACKUP"
+        ) {
+            Text(
+                text = if (isEnglish) "Export your Pip-Boy data as JSON or share your backup:" else "Exportiere deine Pip-Boy Daten als JSON-Backup oder teile deine Daten:",
+                style = PipboyTypography.bodyMedium,
+                color = pipboyColors.primary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            PipboyButton(
+                text = if (isEnglish) "SHARE JSON BACKUP" else "JSON BACKUP TEILEN",
+                onClick = {
+                    val json = onExportBackup()
+                    val sendIntent = Intent().apply {
+                        action = Intent.ACTION_SEND
+                        putExtra(Intent.EXTRA_TEXT, json)
+                        type = "text/plain"
+                    }
+                    val shareIntent = Intent.createChooser(sendIntent, null)
+                    context.startActivity(shareIntent)
+                },
+                modifier = Modifier.fillMaxWidth()
             )
         }
 

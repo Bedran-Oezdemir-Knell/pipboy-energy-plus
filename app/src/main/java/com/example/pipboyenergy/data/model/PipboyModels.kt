@@ -136,7 +136,9 @@ data class SelfCareReward(
     val description: String = "",
     val durationMinutes: Int = 15,
     val costCaps: Int = 20,
-    val isClaimed: Boolean = false
+    val isClaimed: Boolean = false,
+    val isTimerRunning: Boolean = false,
+    val remainingSeconds: Long = 0L
 )
 
 enum class VaultBoyStatus(

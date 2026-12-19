@@ -53,6 +53,54 @@ class PipboyRepository(context: Context) {
         prefs.edit().clear().apply()
     }
 
+    // --- JSON Backup Export & Import ---
+    fun exportToJson(): String {
+        return try {
+            val root = JSONObject()
+            root.put("user_name", userName)
+            root.put("vault_number", vaultNumber)
+            root.put("caps", caps)
+            root.put("level", level)
+            root.put("xp", xp)
+            root.put("current_hp", currentHp)
+            root.put("max_hp", maxHp)
+            root.put("is_english", isEnglish)
+            root.put("selected_country", selectedCountry)
+            root.put("quests", prefs.getString(KEY_QUESTS_JSON, "[]"))
+            root.put("mood_logs", prefs.getString(KEY_MOOD_LOGS_JSON, "[]"))
+            root.put("journal", prefs.getString(KEY_JOURNAL_JSON, "[]"))
+            root.put("rewards", prefs.getString(KEY_REWARDS_JSON, "[]"))
+            root.put("survival", prefs.getString(KEY_SURVIVAL_JSON, "[]"))
+            root.toString(2)
+        } catch (e: Exception) {
+            "{}"
+        }
+    }
+
+    fun importFromJson(jsonStr: String): Boolean {
+        return try {
+            val root = JSONObject(jsonStr)
+            userName = root.optString("user_name", userName)
+            vaultNumber = root.optString("vault_number", vaultNumber)
+            caps = root.optInt("caps", caps)
+            level = root.optInt("level", level)
+            xp = root.optInt("xp", xp)
+            currentHp = root.optInt("current_hp", currentHp)
+            maxHp = root.optInt("max_hp", maxHp)
+            isEnglish = root.optBoolean("isEnglish", isEnglish)
+            selectedCountry = root.optString("selected_country", selectedCountry)
+
+            root.optString("quests").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_QUESTS_JSON, it).apply() }
+            root.optString("mood_logs").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_MOOD_LOGS_JSON, it).apply() }
+            root.optString("journal").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_JOURNAL_JSON, it).apply() }
+            root.optString("rewards").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_REWARDS_JSON, it).apply() }
+            root.optString("survival").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_SURVIVAL_JSON, it).apply() }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     // --- State values ---
     var themeStyle: PipboyThemeStyle
         get() = PipboyThemeStyle.valueOf(prefs.getString(KEY_THEME, PipboyThemeStyle.GREEN.name) ?: PipboyThemeStyle.GREEN.name)
@@ -390,7 +438,9 @@ class PipboyRepository(context: Context) {
                         description = obj.optString("description", ""),
                         durationMinutes = obj.optInt("durationMinutes", 15),
                         costCaps = obj.optInt("costCaps", 20),
-                        isClaimed = obj.optBoolean("isClaimed", false)
+                        isClaimed = obj.optBoolean("isClaimed", false),
+                        isTimerRunning = obj.optBoolean("isTimerRunning", false),
+                        remainingSeconds = obj.optLong("remainingSeconds", 0L)
                     )
                 )
             }
@@ -410,6 +460,8 @@ class PipboyRepository(context: Context) {
             obj.put("durationMinutes", r.durationMinutes)
             obj.put("costCaps", r.costCaps)
             obj.put("isClaimed", r.isClaimed)
+            obj.put("isTimerRunning", r.isTimerRunning)
+            obj.put("remainingSeconds", r.remainingSeconds)
             array.put(obj)
         }
         prefs.edit().putString(KEY_REWARDS_JSON, array.toString()).apply()

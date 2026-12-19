@@ -223,7 +223,8 @@ class MainActivity : ComponentActivity() {
                                                     onAddReward = { viewModel.addReward(it) },
                                                     onDeleteReward = { viewModel.deleteReward(it) },
                                                     onTriggerAlarm = { viewModel.triggerAlarm() },
-                                                    onTickRewardTimers = { viewModel.tickRewardTimers() }
+                                                    onTickRewardTimers = { viewModel.tickRewardTimers() },
+                                                    onHealHp = { viewModel.healHp(it) }
                                                 )
                                                 PipboyTab.SETTINGS -> SettingsScreen(
                                                     currentThemeStyle = uiState.themeStyle,

@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
@@ -59,7 +60,8 @@ fun ItemsScreen(
     onAddReward: (SelfCareReward) -> Unit,
     onDeleteReward: (String) -> Unit,
     onTriggerAlarm: () -> Unit,
-    onTickRewardTimers: () -> Unit
+    onTickRewardTimers: () -> Unit,
+    onHealHp: (Int) -> Unit
 ) {
     val pipboyColors = LocalPipboyColors.current
     val strings = PipboyStrings(isEnglish)
@@ -210,7 +212,8 @@ fun ItemsScreen(
                         item {
                             BreathingToolCard(
                                 isEnglish = isEnglish,
-                                onStop = { showBreathingTool = false }
+                                onStop = { showBreathingTool = false },
+                                onHealHp = onHealHp
                             )
                         }
                     }
@@ -240,7 +243,8 @@ fun ItemsScreen(
                         item {
                             GroundingToolCard(
                                 isEnglish = isEnglish,
-                                onStop = { showGroundingTool = false }
+                                onStop = { showGroundingTool = false },
+                                onHealHp = onHealHp
                             )
                         }
                     }
@@ -430,11 +434,13 @@ fun ItemsScreen(
 @Composable
 fun BreathingToolCard(
     isEnglish: Boolean,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    onHealHp: (Int) -> Unit
 ) {
     val pipboyColors = LocalPipboyColors.current
     var secondsLeft by remember { mutableIntStateOf(4) }
     var phase by remember { mutableStateOf("EINATMEN") }
+    var showRegenDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -464,7 +470,6 @@ fun BreathingToolCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Instruction guide for beginners
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -496,29 +501,43 @@ fun BreathingToolCard(
             Text(
                 text = "$secondsLeft",
                 style = PipboyTypography.displayLarge,
-                color = pipboyColors.primary,
+                color = pipboyColors.secondary,
                 fontWeight = FontWeight.Bold
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
             PipboyButton(
-                text = if (isEnglish) "⏹️ STOP / CLOSE" else "⏹️ ÜBUNG BEENDEN",
-                onClick = onStop,
+                text = if (isEnglish) "⏹️ STOP / HEAL LP" else "⏹️ ÜBUNG BEENDEN & LP HEILEN",
+                onClick = { showRegenDialog = true },
                 modifier = Modifier.fillMaxWidth(),
                 isSecondary = true
             )
         }
+    }
+
+    if (showRegenDialog) {
+        LpRegenerationDialog(
+            toolName = "STIMPAK",
+            isEnglish = isEnglish,
+            onDismiss = onStop,
+            onConfirmRegen = { lp ->
+                onHealHp(lp)
+                onStop()
+            }
+        )
     }
 }
 
 @Composable
 fun GroundingToolCard(
     isEnglish: Boolean,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    onHealHp: (Int) -> Unit
 ) {
     val pipboyColors = LocalPipboyColors.current
     var currentStepIndex by remember { mutableIntStateOf(0) }
+    var showRegenDialog by remember { mutableStateOf(false) }
 
     val steps = if (isEnglish) listOf(
         "5 THINGS TO SEE: Look around and name 5 things in your environment.",
@@ -537,7 +556,7 @@ fun GroundingToolCard(
     PipboyCard(
         title = "5-4-3-2-1 GROUNDING",
         badgeText = "STEP ${currentStepIndex + 1}/5",
-        borderColor = pipboyColors.primary
+        borderColor = pipboyColors.secondary
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
@@ -560,7 +579,7 @@ fun GroundingToolCard(
                         else
                             "Bei Stress oder Panik drehen sich die Gedanken oft im Kreis. Diese Methode holt dein Gehirn sanft aus den Sorgen zurück ins 'Hier und Jetzt', indem sie deine 5 Sinne nacheinander aktiviert. Nimm dir für jeden Schritt kurz Zeit!",
                         style = PipboyTypography.labelSmall,
-                        color = pipboyColors.primary
+                        color = pipboyColors.secondary
                     )
                 }
             }
@@ -587,16 +606,114 @@ fun GroundingToolCard(
                     isSecondary = true
                 )
                 PipboyButton(
-                    text = if (currentStepIndex < steps.size - 1) (if (isEnglish) "NEXT STEP" else "NÄCHSTER SCHRITT") else (if (isEnglish) "CLOSE" else "FERTIG / SCHLIESSEN"),
+                    text = if (currentStepIndex < steps.size - 1) (if (isEnglish) "NEXT STEP" else "NÄCHSTER SCHRITT") else (if (isEnglish) "CLOSE & HEAL LP" else "FERTIG & LP HEILEN"),
                     onClick = {
                         if (currentStepIndex < steps.size - 1) currentStepIndex++
-                        else onStop()
+                        else showRegenDialog = true
                     }
                 )
             }
         }
     }
+
+    if (showRegenDialog) {
+        LpRegenerationDialog(
+            toolName = "RADAWAY",
+            isEnglish = isEnglish,
+            onDismiss = onStop,
+            onConfirmRegen = { lp ->
+                onHealHp(lp)
+                onStop()
+            }
+        )
+    }
 }
+
+/**
+ * Dialog letting the player choose how much LP to regenerate after completing Stimpak or RadAway.
+ */
+@Composable
+fun LpRegenerationDialog(
+    toolName: String,
+    isEnglish: Boolean,
+    onDismiss: () -> Unit,
+    onConfirmRegen: (Int) -> Unit
+) {
+    val pipboyColors = LocalPipboyColors.current
+    var selectedLp by remember { mutableIntStateOf(20) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(pipboyColors.surface)
+                .border(2.dp, pipboyColors.primary)
+                .padding(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "> $toolName - LP HEILUNG",
+                    style = PipboyTypography.titleMedium,
+                    color = pipboyColors.primary,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = if (isEnglish)
+                        "Great job completing the exercise! How many Life Points (LP) would you like to regenerate?"
+                    else
+                        "Großartig gemacht! Wie viele Lebenspunkte (LP) möchtest du dir jetzt gutschreiben?",
+                    style = PipboyTypography.bodyMedium,
+                    color = pipboyColors.primary
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(10, 20, 30, 40, 50).forEach { lp ->
+                        val isSelected = selectedLp == lp
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (isSelected) pipboyColors.primary else pipboyColors.surface)
+                                .border(1.dp, pipboyColors.primary)
+                                .clickable { selectedLp = lp }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "+$lp LP",
+                                style = PipboyTypography.labelSmall,
+                                color = if (isSelected) pipboyColors.background else pipboyColors.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    PipboyButton(
+                        text = strings_cancel(isEnglish),
+                        onClick = onDismiss,
+                        isSecondary = true
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    PipboyButton(
+                        text = if (isEnglish) "HEAL +$selectedLp LP" else "+$selectedLp LP HEILEN",
+                        onClick = { onConfirmRegen(selectedLp) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun strings_cancel(isEnglish: Boolean): String = if (isEnglish) "CANCEL" else "ABBRECHEN"
 
 @Composable
 fun AddSurvivalHabitDialog(
@@ -692,10 +809,6 @@ fun AddSurvivalHabitDialog(
     }
 }
 
-/**
- * Dialog for creating a custom reward.
- * Cost in Caps is AUTOMATICALLY calculated based on duration (10 + 1 Cap per minute) for game balance!
- */
 @Composable
 fun AddRewardDialog(
     strings: PipboyStrings,

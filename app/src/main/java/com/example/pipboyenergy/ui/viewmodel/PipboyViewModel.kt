@@ -216,7 +216,13 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(currentAp = max) }
     }
 
-    // --- Quest Live Timer (Fully Persisted) ---
+    fun healHp(amount: Int) {
+        val newHp = (_uiState.value.currentHp + amount).coerceAtMost(_uiState.value.maxHp)
+        repository.currentHp = newHp
+        _uiState.update { it.copy(currentHp = newHp) }
+    }
+
+    // --- Quest Live Timer ---
     fun startQuestTimer(questId: String) {
         val updated = _uiState.value.quests.map { q ->
             if (q.id == questId) {

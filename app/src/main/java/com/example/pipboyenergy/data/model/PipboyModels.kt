@@ -74,7 +74,7 @@ data class Quest(
     val socialMultiplier: Float = 0.4f,
     val isRunning: Boolean = false,
     val startTimeMillis: Long = 0L,
-    val elapsedSeconds: Long = 0L,
+    val baseElapsedSeconds: Long = 0L,
     val lastEffortRating: Int = 0,
     val lastLpDamage: Int = 0,
     val xpReward: Int = 20,
@@ -84,6 +84,14 @@ data class Quest(
     val microSteps: List<MicroStep> = emptyList(),
     val isEssentialForLowEnergy: Boolean = true
 ) {
+    // Wall-clock time aware elapsed seconds (survives app backgrounding & phone locking!)
+    val elapsedSeconds: Long
+        get() = if (isRunning && startTimeMillis > 0L) {
+            baseElapsedSeconds + ((System.currentTimeMillis() - startTimeMillis) / 1000L)
+        } else {
+            baseElapsedSeconds
+        }
+
     val targetDaysText: String
         get() = getTargetDaysText(false)
 

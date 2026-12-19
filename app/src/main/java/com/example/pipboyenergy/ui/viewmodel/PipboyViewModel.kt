@@ -2,6 +2,7 @@ package com.example.pipboyenergy.ui.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.pipboyenergy.data.model.JournalEntry
 import com.example.pipboyenergy.data.model.MicroStep
 import com.example.pipboyenergy.data.model.MoodLog
@@ -12,6 +13,9 @@ import com.example.pipboyenergy.data.model.SelfCareReward
 import com.example.pipboyenergy.data.model.SurvivalHabit
 import com.example.pipboyenergy.data.repository.PipboyRepository
 import com.example.pipboyenergy.ui.theme.PipboyThemeStyle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,13 +59,73 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(PipboyUiState())
     val uiState: StateFlow<PipboyUiState> = _uiState.asStateFlow()
 
+    private var backgroundTimerJob: Job? = null
+
     init {
         loadDataFromRepository()
+    }
+
+    private fun startBackgroundTickerIfNeeded() {
+        if (backgroundTimerJob?.isActive == true) return
+        backgroundTimerJob = viewModelScope.launch {
+            while (true) {
+                delay(1000L)
+                val hasRunningQuests = _uiState.value.quests.any { it.isRunning }
+                val hasRunningRewards = _uiState.value.rewards.any { it.isTimerRunning }
+
+                if (hasRunningQuests || hasRunningRewards) {
+                    var alarmTriggered = false
+
+                    val updatedQuests = _uiState.value.quests.map { q ->
+                        if (q.isRunning) {
+                            val curElapsed = q.elapsedSeconds
+                            q.copy(
+                                baseElapsedSeconds = curElapsed,
+                                startTimeMillis = System.currentTimeMillis()
+                            )
+                        } else q
+                    }
+
+                    val updatedRewards = _uiState.value.rewards.map { r ->
+                        if (r.isTimerRunning && r.remainingSeconds > 0L) {
+                            val nextSec = r.remainingSeconds - 1L
+                            if (nextSec <= 0L) {
+                                alarmTriggered = true
+                                r.copy(remainingSeconds = 0L, isTimerRunning = false)
+                            } else {
+                                r.copy(remainingSeconds = nextSec)
+                            }
+                        } else r
+                    }
+
+                    if (updatedQuests != _uiState.value.quests) {
+                        repository.saveQuests(updatedQuests)
+                    }
+                    if (updatedRewards != _uiState.value.rewards || alarmTriggered) {
+                        repository.saveRewards(updatedRewards)
+                    }
+
+                    _uiState.update {
+                        it.copy(
+                            quests = updatedQuests,
+                            rewards = updatedRewards,
+                            isAlarmActive = if (alarmTriggered) true else it.isAlarmActive
+                        )
+                    }
+                } else {
+                    break
+                }
+            }
+            backgroundTimerJob = null
+        }
     }
 
     private fun loadDataFromRepository() {
         val todayStr = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
         val checkinNeeded = (repository.lastLoginDate != todayStr && repository.isLoggedIn)
+
+        val loadedQuests = repository.loadQuests()
+        val loadedRewards = repository.loadRewards()
 
         _uiState.update {
             it.copy(
@@ -83,12 +147,16 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                 xp = repository.xp,
                 level = repository.level,
                 caps = repository.caps,
-                quests = repository.loadQuests(),
+                quests = loadedQuests,
                 survivalHabits = repository.loadSurvivalHabits(),
                 moodLogs = repository.loadMoodLogs(),
                 journalEntries = repository.loadJournalEntries(),
-                rewards = repository.loadRewards()
+                rewards = loadedRewards
             )
+        }
+
+        if (loadedQuests.any { it.isRunning } || loadedRewards.any { it.isTimerRunning }) {
+            startBackgroundTickerIfNeeded()
         }
     }
 
@@ -222,7 +290,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(currentHp = newHp) }
     }
 
-    // --- Quest Live Timer ---
+    // --- Quest Live Timer (Wall-Clock Time Aware & Fully Persisted) ---
     fun startQuestTimer(questId: String) {
         val updated = _uiState.value.quests.map { q ->
             if (q.id == questId) {
@@ -234,13 +302,33 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         }
         repository.saveQuests(updated)
         _uiState.update { it.copy(quests = updated) }
+        startBackgroundTickerIfNeeded()
     }
 
     fun stopQuestTimer(questId: String) {
         val updated = _uiState.value.quests.map { q ->
             if (q.id == questId && q.isRunning) {
-                val elapsed = q.elapsedSeconds
-                q.copy(isRunning = false, elapsedSeconds = elapsed)
+                val currentElapsed = q.elapsedSeconds
+                q.copy(
+                    isRunning = false,
+                    startTimeMillis = 0L,
+                    baseElapsedSeconds = currentElapsed
+                )
+            } else q
+        }
+        repository.saveQuests(updated)
+        _uiState.update { it.copy(quests = updated) }
+    }
+
+    fun pauseQuestTimer(questId: String) {
+        val updated = _uiState.value.quests.map { q ->
+            if (q.id == questId && q.isRunning) {
+                val currentElapsed = q.elapsedSeconds
+                q.copy(
+                    isRunning = false,
+                    startTimeMillis = 0L,
+                    baseElapsedSeconds = currentElapsed
+                )
             } else q
         }
         repository.saveQuests(updated)
@@ -249,13 +337,9 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
 
     fun tickQuestTimers() {
         if (_uiState.value.quests.any { it.isRunning }) {
-            val updated = _uiState.value.quests.map { q ->
-                if (q.isRunning) {
-                    q.copy(elapsedSeconds = q.elapsedSeconds + 1)
-                } else q
-            }
-            repository.saveQuests(updated)
-            _uiState.update { it.copy(quests = updated) }
+            // Force state update with new list reference so Compose recomposes every second!
+            _uiState.update { it.copy(quests = it.quests.toList()) }
+            startBackgroundTickerIfNeeded()
         }
     }
 
@@ -296,6 +380,8 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                 q.copy(
                     isCompleted = true,
                     isRunning = false,
+                    startTimeMillis = 0L,
+                    baseElapsedSeconds = q.elapsedSeconds,
                     lastEffortRating = effortRating,
                     lastLpDamage = lpDamage,
                     lastCompletedDate = todayStr,
@@ -329,7 +415,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
     fun uncompleteQuest(quest: Quest) {
         val updatedQuests = _uiState.value.quests.map { q ->
             if (q.id == quest.id) {
-                q.copy(isCompleted = false, elapsedSeconds = 0L)
+                q.copy(isCompleted = false, baseElapsedSeconds = 0L, startTimeMillis = 0L, isRunning = false)
             } else q
         }
 
@@ -457,6 +543,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                     rewards = updatedRewards
                 )
             }
+            startBackgroundTickerIfNeeded()
         }
     }
 

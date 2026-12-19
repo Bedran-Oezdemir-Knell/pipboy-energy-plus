@@ -87,7 +87,7 @@ class PipboyRepository(context: Context) {
             xp = root.optInt("xp", xp)
             currentHp = root.optInt("current_hp", currentHp)
             maxHp = root.optInt("max_hp", maxHp)
-            isEnglish = root.optBoolean("isEnglish", isEnglish)
+            isEnglish = root.optBoolean("is_english", isEnglish)
             selectedCountry = root.optString("selected_country", selectedCountry)
 
             root.optString("quests").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_QUESTS_JSON, it).apply() }
@@ -239,6 +239,9 @@ class PipboyRepository(context: Context) {
                         timeOfDay = TimeOfDay.valueOf(obj.optString("timeOfDay", TimeOfDay.JEDERZEIT.name)),
                         durationMinutes = obj.optInt("durationMinutes", 15),
                         socialMultiplier = obj.optDouble("socialMultiplier", 0.4).toFloat(),
+                        isRunning = obj.optBoolean("isRunning", false),
+                        startTimeMillis = obj.optLong("startTimeMillis", 0L),
+                        baseElapsedSeconds = obj.optLong("baseElapsedSeconds", 0L),
                         lastEffortRating = obj.optInt("lastEffortRating", 0),
                         lastLpDamage = obj.optInt("lastLpDamage", 0),
                         xpReward = obj.optInt("xpReward", 20),
@@ -275,6 +278,9 @@ class PipboyRepository(context: Context) {
             obj.put("timeOfDay", q.timeOfDay.name)
             obj.put("durationMinutes", q.durationMinutes)
             obj.put("socialMultiplier", q.socialMultiplier.toDouble())
+            obj.put("isRunning", q.isRunning)
+            obj.put("startTimeMillis", q.startTimeMillis)
+            obj.put("baseElapsedSeconds", q.baseElapsedSeconds)
             obj.put("lastEffortRating", q.lastEffortRating)
             obj.put("lastLpDamage", q.lastLpDamage)
             obj.put("xpReward", q.xpReward)

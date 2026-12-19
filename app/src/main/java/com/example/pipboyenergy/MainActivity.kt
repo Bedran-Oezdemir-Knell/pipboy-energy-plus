@@ -196,6 +196,7 @@ class MainActivity : ComponentActivity() {
                                                     isEnglish = uiState.isEnglish,
                                                     onStartTimer = { viewModel.startQuestTimer(it) },
                                                     onStopTimer = { viewModel.stopQuestTimer(it) },
+                                                    onPauseTimer = { viewModel.pauseQuestTimer(it) },
                                                     onTickTimers = { viewModel.tickQuestTimers() },
                                                     onCompleteQuestWithEffort = { quest, effort -> viewModel.completeQuestWithEffort(quest, effort) },
                                                     onUncompleteQuest = { viewModel.uncompleteQuest(it) },

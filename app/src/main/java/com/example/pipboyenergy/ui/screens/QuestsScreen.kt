@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -58,6 +59,7 @@ fun QuestsScreen(
     isEnglish: Boolean,
     onStartTimer: (String) -> Unit,
     onStopTimer: (String) -> Unit,
+    onPauseTimer: (String) -> Unit,
     onTickTimers: () -> Unit,
     onCompleteQuestWithEffort: (Quest, Int) -> Unit,
     onUncompleteQuest: (Quest) -> Unit,
@@ -235,8 +237,13 @@ fun QuestsScreen(
                         onStartTimer = { onStartTimer(quest.id) },
                         onStopTimer = {
                             onStopTimer(quest.id)
-                            questToRate = quest
+                            questToRate = quests.find { it.id == quest.id } ?: quest.copy(
+                                isRunning = false,
+                                startTimeMillis = 0L,
+                                baseElapsedSeconds = quest.elapsedSeconds
+                            )
                         },
+                        onPauseTimer = { onPauseTimer(quest.id) },
                         onUncompleteClick = { onUncompleteQuest(quest) },
                         onDeleteQuest = { onDeleteQuest(quest.id) },
                         onToggleEssential = { onToggleEssential(quest) },
@@ -304,13 +311,13 @@ fun QuestCardItem(
     strings: PipboyStrings,
     onStartTimer: () -> Unit,
     onStopTimer: () -> Unit,
+    onPauseTimer: () -> Unit,
     onUncompleteClick: () -> Unit,
     onDeleteQuest: () -> Unit,
     onToggleEssential: () -> Unit,
     onToggleMicroStepCompleted: (MicroStep) -> Unit
 ) {
     val pipboyColors = LocalPipboyColors.current
-    var isExpanded by remember { mutableStateOf(false) }
 
     val borderColor = if (quest.isCompleted) pipboyColors.textDim else pipboyColors.primary
 
@@ -328,7 +335,7 @@ fun QuestCardItem(
         borderColor = borderColor
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Top Meta Row: Category Badge (Left) & Essential Box (Right) - Dynamic reward text removed!
+            // Top Meta Row: Category Badge (Left) & Essential Box (Right)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -348,7 +355,6 @@ fun QuestCardItem(
                     )
                 }
 
-                // Direct Essential Toggle Box on Card
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(2.dp))
@@ -366,13 +372,11 @@ fun QuestCardItem(
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Full Width Title & Description
+            // Title & Description & Schedule
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { isExpanded = !isExpanded }
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     text = quest.title,
@@ -383,7 +387,7 @@ fun QuestCardItem(
                 )
 
                 if (quest.description.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = quest.description,
                         style = PipboyTypography.bodyMedium,
@@ -391,7 +395,7 @@ fun QuestCardItem(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 val isDaily = quest.targetDays.size == 7
                 val scheduleText = if (isDaily) {
@@ -405,7 +409,7 @@ fun QuestCardItem(
                     text = if (quest.isCompleted) {
                         "$scheduleText$essentialBadge | 💔 -${quest.lastLpDamage} LP"
                     } else if (quest.isRunning) {
-                        "⏱️ TIMER: $formattedTime$essentialBadge"
+                        "⏱️ TIMER AKTIV: $formattedTime$essentialBadge"
                     } else {
                         "$scheduleText$essentialBadge | ⏱️ ${quest.durationMinutes} MIN"
                     },
@@ -415,104 +419,131 @@ fun QuestCardItem(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            // Prominent Micro-Steps / Teilschritte Section (Always visible & spacious if present)
+            if (quest.microSteps.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(pipboyColors.dark.copy(alpha = 0.7f))
+                        .border(1.dp, pipboyColors.primary.copy(alpha = 0.6f))
+                        .padding(10.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val doneCount = quest.microSteps.count { it.isCompleted }
+                        Text(
+                            text = if (strings.isEnglish) "> SUB-STEPS ($doneCount/${quest.microSteps.size}):" else "> TEILSCHRITTE ($doneCount/${quest.microSteps.size}):",
+                            style = PipboyTypography.labelSmall,
+                            color = pipboyColors.secondary,
+                            fontWeight = FontWeight.Bold
+                        )
 
-            // Bottom Action Row (Micro-Steps, Delete, Action Button)
+                        quest.microSteps.forEach { step ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(pipboyColors.surface.copy(alpha = 0.5f))
+                                    .clickable { onToggleMicroStepCompleted(step) }
+                                    .padding(vertical = 6.dp, horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .background(if (step.isCompleted) pipboyColors.primary else pipboyColors.dark)
+                                        .border(1.dp, pipboyColors.primary),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (step.isCompleted) {
+                                        Text(
+                                            text = "✓",
+                                            style = PipboyTypography.labelSmall,
+                                            color = pipboyColors.background,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+
+                                Text(
+                                    text = step.text,
+                                    style = PipboyTypography.bodyMedium,
+                                    color = if (step.isCompleted) pipboyColors.textDim else pipboyColors.primary,
+                                    textDecoration = if (step.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Spacious, Bold Action Row (Delete on left, prominent buttons on right/weight)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (quest.microSteps.isNotEmpty()) {
-                            val doneCount = quest.microSteps.count { it.isCompleted }
-                            "MICRO-STEPS ($doneCount/${quest.microSteps.size}) ${if (isExpanded) "▲" else "▼"}"
-                        } else strings.showMicroSteps,
-                        style = PipboyTypography.labelSmall,
-                        color = pipboyColors.secondary,
-                        modifier = Modifier.clickable { isExpanded = !isExpanded }
-                    )
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
+                // Delete button
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(pipboyColors.dark)
+                        .border(1.dp, pipboyColors.textDim)
+                        .clickable { onDeleteQuest() }
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
                         text = strings.delete,
                         style = PipboyTypography.labelSmall,
                         color = pipboyColors.textDim,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { onDeleteQuest() }
-                    )
-                }
-
-                if (quest.isCompleted) {
-                    PipboyButton(
-                        text = strings.completed,
-                        onClick = onUncompleteClick,
-                        isSecondary = true
-                    )
-                } else if (quest.isRunning) {
-                    PipboyButton(
-                        text = "⏱️ $formattedTime | ${strings.stopTimer}",
-                        onClick = onStopTimer
-                    )
-                } else {
-                    PipboyButton(
-                        text = strings.startTimer,
-                        onClick = onStartTimer
-                    )
-                }
-            }
-
-            // Expandable Micro-Steps Section
-            AnimatedVisibility(visible = isExpanded) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .background(pipboyColors.dark.copy(alpha = 0.5f))
-                        .border(1.dp, pipboyColors.dark)
-                        .padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "MICRO-STEPS:",
-                        style = PipboyTypography.labelSmall,
-                        color = pipboyColors.secondary,
                         fontWeight = FontWeight.Bold
                     )
+                }
 
-                    quest.microSteps.forEach { step ->
+                // Action buttons taking remaining space
+                Box(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (quest.isCompleted) {
+                        PipboyButton(
+                            text = strings.completed,
+                            onClick = onUncompleteClick,
+                            isSecondary = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else if (quest.isRunning) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggleMicroStepCompleted(step) }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .background(if (step.isCompleted) pipboyColors.primary else pipboyColors.surface)
-                                    .border(1.dp, pipboyColors.primary)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = if (step.isCompleted) "✓" else " ",
-                                    style = PipboyTypography.labelSmall,
-                                    color = if (step.isCompleted) pipboyColors.background else pipboyColors.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Text(
-                                text = step.text,
-                                style = PipboyTypography.bodyMedium,
-                                color = if (step.isCompleted) pipboyColors.textDim else pipboyColors.primary,
-                                textDecoration = if (step.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                            PipboyButton(
+                                text = "⏸️ ${strings.pause}",
+                                onClick = onPauseTimer,
+                                isSecondary = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            PipboyButton(
+                                text = "⏱️ $formattedTime | STOPP",
+                                onClick = onStopTimer,
+                                modifier = Modifier.weight(1.3f)
                             )
                         }
+                    } else {
+                        val startText = if (quest.elapsedSeconds > 0) {
+                            "▶️ ${strings.resume} (${quest.elapsedSeconds / 60}m)"
+                        } else {
+                            "▶️ ${strings.startTimer} (${quest.durationMinutes}m)"
+                        }
+                        PipboyButton(
+                            text = startText,
+                            onClick = onStartTimer,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

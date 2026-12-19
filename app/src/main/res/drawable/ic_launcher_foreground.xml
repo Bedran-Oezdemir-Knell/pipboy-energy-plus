@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer Casing Phosphor Halo Glow -->
+    <path
+        android:fillColor="#2200FF66"
+        android:pathData="M35,26 C35,22 73,22 73,26 L75,76 C75,80 33,80 33,76 Z" />
+
+    <!-- Top Cap Cylinder (Inside Safe Zone Y >= 23) -->
+    <path
+        android:fillColor="#00441C"
+        android:strokeColor="#00FF66"
+        android:strokeWidth="1.6"
+        android:pathData="M46,22 h16 v5 h-16 z" />
+    <!-- Cap + Sign -->
+    <path
+        android:fillColor="#00FF66"
+        android:pathData="M48,24 h3 v1 h-3 z M49,23 h1 v3 h-1 z" />
+    <!-- Cap - Sign -->
+    <path
+        android:fillColor="#00FF66"
+        android:pathData="M57,24 h3 v1 h-3 z" />
+
+    <!-- Main Battery Casing Frame (Inside Safe Zone X=37 to 71, Y=27 to 73) -->
+    <path
+        android:fillColor="#041A0C"
+        android:strokeColor="#00FF66"
+        android:strokeWidth="2.0"
+        android:pathData="M38,28 h32 a3,3 0 0 1 3,3 v40 a3,3 0 0 1 -3,3 h-32 a3,3 0 0 1 -3,-3 v-40 a3,3 0 0 1 3,-3 z" />
+
+    <!-- Top & Bottom Oval Rings (3D Effect) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00FF66"
+        android:strokeWidth="1.2"
+        android:pathData="M38,30 c0,-2.5 32,-2.5 32,0 c0,2.5 -32,2.5 -32,0 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00FF66"
+        android:strokeWidth="1.2"
+        android:pathData="M38,72 c0,-2.5 32,-2.5 32,0 c0,2.5 -32,2.5 -32,0 Z" />
+
+    <!-- 4 Charge Segments (Full 100% Green Phosphor Glow) -->
+    <!-- Segment 1 -->
+    <path
+        android:fillColor="#33FF88"
+        android:pathData="M40,32 h28 v8 h-28 z" />
+    <!-- Segment 2 -->
+    <path
+        android:fillColor="#33FF88"
+        android:pathData="M40,42 h28 v8 h-28 z" />
+    <!-- Segment 3 -->
+    <path
+        android:fillColor="#33FF88"
+        android:pathData="M40,52 h28 v8 h-28 z" />
+    <!-- Segment 4 -->
+    <path
+        android:fillColor="#33FF88"
+        android:pathData="M40,62 h28 v8 h-28 z" />
+
+    <!-- Horizontal Inner Divider Lines -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#041A0C"
+        android:strokeWidth="1.5"
+        android:pathData="M39,40 h30 M39,50 h30 M39,60 h30" />
+
+    <!-- Centered Energy/Medical Cross Symbol -->
+    <!-- Reticle Outer Circle Brackets -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00FF66"
+        android:strokeWidth="1.0"
+        android:pathData="M44,43 h20 v18 h-20 z" />
+    <!-- Cross Symbol Fill -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#00441C"
+        android:strokeWidth="1.0"
+        android:pathData="M51,44 h6 v5 h5 v4 h-5 v5 h-6 v-5 h-5 v-4 h5 z" />
+    <path
+        android:fillColor="#00FF66"
+        android:pathData="M52,45 h4 v4 h4 v2 h-4 v4 h-4 v-4 h-4 v-2 h4 z" />
+
+    <!-- Bottom "100%" Terminal Text Vector (Inside Safe Zone Y=76 to 84) -->
+    <!-- Digit '1' -->
+    <path
+        android:fillColor="#00FF66"
+        android:pathData="M43,76 h2 v8 h-2 z M41,77 h4 v1 h-4 z" />
+    <!-- Digit '0' (First) -->
+    <path
+        android:fillColor="#00FF66"
+        android:pathData="M47,76 h5 v8 h-5 z M49,78 h1 v4 h-1 z" />
+    <!-- Digit '0' (Second) -->
+    <path
+        android:fillColor="#00FF66"
+        android:pathData="M54,76 h5 v8 h-5 z M56,78 h1 v4 h-1 z" />
+    <!-- Symbol '%' -->
+    <path
+        android:fillColor="#00FF66"
+        android:pathData="M61,76 h1.5 v1.5 h-1.5 z M65,82.5 h1.5 v1.5 h-1.5 z M61.5,83.5 L66.5,76.5 L65.5,75.5 L60.5,82.5 z" />
+</vector>

@@ -3,14 +3,17 @@ package com.example.pipboyenergy.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.pipboyenergy.data.model.JournalEntry
+import com.example.pipboyenergy.data.model.AttributeXp
 import com.example.pipboyenergy.data.model.MicroStep
 import com.example.pipboyenergy.data.model.MoodLog
+import com.example.pipboyenergy.data.model.StaticNoiseLevel
 import com.example.pipboyenergy.data.model.PlannerDay
 import com.example.pipboyenergy.data.model.Quest
 import com.example.pipboyenergy.data.model.QuestCategory
 import com.example.pipboyenergy.data.model.SelfCareReward
 import com.example.pipboyenergy.data.model.SurvivalHabit
 import com.example.pipboyenergy.data.model.TimeOfDay
+import com.example.pipboyenergy.data.model.QuestTimeSlot
 import com.example.pipboyenergy.ui.theme.PipboyThemeStyle
 import org.json.JSONArray
 import org.json.JSONObject
@@ -47,11 +50,26 @@ class PipboyRepository(context: Context) {
         private const val KEY_JOURNAL_JSON = "key_journal_json"
         private const val KEY_REWARDS_JSON = "key_rewards_json"
         private const val KEY_SURVIVAL_JSON = "key_survival_json"
+        private const val KEY_ARSCHTRITT_ENABLED = "key_arschtritt_enabled"
+        private const val KEY_LAST_ARSCHTRITT_SLOT = "key_last_arschtritt_slot"
+        private const val KEY_OVERSEER_10 = "key_overseer_10"
+        private const val KEY_OVERSEER_15 = "key_overseer_15"
+        private const val KEY_OVERSEER_18 = "key_overseer_18"
+        private const val KEY_ATTRIBUTE_XP = "key_attribute_xp"
+        private const val KEY_UNLOCKED_PERKS = "key_unlocked_perks"
+        private const val KEY_STATIC_NOISE_LEVEL = "key_static_noise_level"
+        private const val KEY_LOG_LOCK_ENABLED = "key_log_lock_enabled"
+        private const val KEY_LAST_SEEN_VERSION_CODE = "key_last_seen_version_code"
+        private const val KEY_HAS_COMPLETED_TUTORIAL = "key_has_completed_tutorial"
     }
 
     fun clearAll() {
         prefs.edit().clear().apply()
     }
+
+    var hasCompletedTutorial: Boolean
+        get() = prefs.getBoolean(KEY_HAS_COMPLETED_TUTORIAL, false)
+        set(value) = prefs.edit().putBoolean(KEY_HAS_COMPLETED_TUTORIAL, value).apply()
 
     // --- JSON Backup Export & Import ---
     fun exportToJson(): String {
@@ -71,6 +89,19 @@ class PipboyRepository(context: Context) {
             root.put("journal", prefs.getString(KEY_JOURNAL_JSON, "[]"))
             root.put("rewards", prefs.getString(KEY_REWARDS_JSON, "[]"))
             root.put("survival", prefs.getString(KEY_SURVIVAL_JSON, "[]"))
+            root.put(
+                "attribute_xp",
+                JSONObject().apply {
+                    put("str", attributeXp.str)
+                    put("int", attributeXp.int)
+                    put("cha", attributeXp.cha)
+                    put("end", attributeXp.end)
+                }
+            )
+            root.put("unlocked_perk_ids", JSONArray().apply {
+                unlockedPerkIds.sorted().forEach(::put)
+            })
+            root.put("static_noise_level", staticNoiseLevel.name)
             root.toString(2)
         } catch (e: Exception) {
             "{}"
@@ -95,6 +126,25 @@ class PipboyRepository(context: Context) {
             root.optString("journal").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_JOURNAL_JSON, it).apply() }
             root.optString("rewards").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_REWARDS_JSON, it).apply() }
             root.optString("survival").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_SURVIVAL_JSON, it).apply() }
+            root.optJSONObject("attribute_xp")?.let { attributeData ->
+                attributeXp = AttributeXp(
+                    str = attributeData.optInt("str", attributeXp.str).coerceAtLeast(0),
+                    int = attributeData.optInt("int", attributeXp.int).coerceAtLeast(0),
+                    cha = attributeData.optInt("cha", attributeXp.cha).coerceAtLeast(0),
+                    end = attributeData.optInt("end", attributeXp.end).coerceAtLeast(0)
+                )
+            }
+            root.optJSONArray("unlocked_perk_ids")?.let { perkArray ->
+                unlockedPerkIds = buildSet {
+                    for (index in 0 until perkArray.length()) {
+                        perkArray.optString(index).takeIf(String::isNotBlank)?.let(::add)
+                    }
+                }
+            }
+            root.optString("static_noise_level").takeIf(String::isNotBlank)?.let { storedLevel ->
+                staticNoiseLevel = StaticNoiseLevel.entries.firstOrNull { it.name == storedLevel }
+                    ?: StaticNoiseLevel.OFF
+            }
             true
         } catch (e: Exception) {
             false
@@ -109,6 +159,26 @@ class PipboyRepository(context: Context) {
     var isEnglish: Boolean
         get() = prefs.getBoolean(KEY_IS_ENGLISH, false)
         set(value) = prefs.edit().putBoolean(KEY_IS_ENGLISH, value).apply()
+
+    var arschtrittEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ARSCHTRITT_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_ARSCHTRITT_ENABLED, value).apply()
+
+    var lastArschtrittSlot: String
+        get() = prefs.getString(KEY_LAST_ARSCHTRITT_SLOT, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_ARSCHTRITT_SLOT, value).apply()
+
+    var overseerSlot10: Boolean
+        get() = prefs.getBoolean(KEY_OVERSEER_10, true)
+        set(value) = prefs.edit().putBoolean(KEY_OVERSEER_10, value).apply()
+
+    var overseerSlot15: Boolean
+        get() = prefs.getBoolean(KEY_OVERSEER_15, true)
+        set(value) = prefs.edit().putBoolean(KEY_OVERSEER_15, value).apply()
+
+    var overseerSlot18: Boolean
+        get() = prefs.getBoolean(KEY_OVERSEER_18, true)
+        set(value) = prefs.edit().putBoolean(KEY_OVERSEER_18, value).apply()
 
     var selectedCountry: String
         get() = prefs.getString(KEY_SELECTED_COUNTRY, "DE") ?: "DE"
@@ -174,6 +244,59 @@ class PipboyRepository(context: Context) {
         get() = prefs.getInt(KEY_CAPS, 50)
         set(value) = prefs.edit().putInt(KEY_CAPS, value).apply()
 
+    var attributeXp: AttributeXp
+        get() {
+            val saved = try {
+                JSONObject(prefs.getString(KEY_ATTRIBUTE_XP, "{}") ?: "{}")
+            } catch (_: Exception) {
+                JSONObject()
+            }
+            return AttributeXp(
+                str = saved.optInt("str", 0).coerceAtLeast(0),
+                int = saved.optInt("int", 0).coerceAtLeast(0),
+                cha = saved.optInt("cha", 0).coerceAtLeast(0),
+                end = saved.optInt("end", 0).coerceAtLeast(0)
+            )
+        }
+        set(value) {
+            val saved = JSONObject().apply {
+                put("str", value.str.coerceAtLeast(0))
+                put("int", value.int.coerceAtLeast(0))
+                put("cha", value.cha.coerceAtLeast(0))
+                put("end", value.end.coerceAtLeast(0))
+            }
+            prefs.edit().putString(KEY_ATTRIBUTE_XP, saved.toString()).apply()
+        }
+
+    var unlockedPerkIds: Set<String>
+        get() = prefs.getStringSet(KEY_UNLOCKED_PERKS, emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_UNLOCKED_PERKS, value.toSet()).apply()
+
+    var staticNoiseLevel: StaticNoiseLevel
+        get() = try {
+            StaticNoiseLevel.valueOf(prefs.getString(KEY_STATIC_NOISE_LEVEL, StaticNoiseLevel.OFF.name) ?: StaticNoiseLevel.OFF.name)
+        } catch (_: IllegalArgumentException) {
+            StaticNoiseLevel.OFF
+        }
+        set(value) = prefs.edit().putString(KEY_STATIC_NOISE_LEVEL, value.name).apply()
+
+    var logLockEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LOG_LOCK_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_LOG_LOCK_ENABLED, value).apply()
+
+    var lastSeenVersionCode: Int
+        get() = prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0)
+        set(value) = prefs.edit().putInt(KEY_LAST_SEEN_VERSION_CODE, value.coerceAtLeast(0)).apply()
+
+    fun shouldShowWhatsNew(versionCode: Int): Boolean {
+        val lastSeen = lastSeenVersionCode
+        if (lastSeen == 0) {
+            lastSeenVersionCode = versionCode
+            return false
+        }
+        return versionCode > lastSeen
+    }
+
     // --- Quests ---
     fun loadQuests(): List<Quest> {
         val jsonString = prefs.getString(KEY_QUESTS_JSON, null)
@@ -228,6 +351,14 @@ class PipboyRepository(context: Context) {
                     QuestCategory.HOUSEHOLD
                 }
 
+                val timeSlotStr = obj.optString("timeSlot", "")
+                val timeSlot = try {
+                    if (timeSlotStr.isNotEmpty()) QuestTimeSlot.valueOf(timeSlotStr) else QuestTimeSlot.ANYTIME
+                } catch (_: Exception) {
+                    QuestTimeSlot.ANYTIME
+                }
+                val scheduledHour = if (obj.has("scheduledHour") && !obj.isNull("scheduledHour")) obj.getInt("scheduledHour") else null
+
                 list.add(
                     Quest(
                         id = obj.getString("id"),
@@ -237,6 +368,8 @@ class PipboyRepository(context: Context) {
                         targetDays = if (daysSet.isEmpty()) setOf(PlannerDay.MONTAG) else daysSet,
                         weekInterval = obj.optInt("weekInterval", 1).coerceIn(1, 4),
                         timeOfDay = TimeOfDay.valueOf(obj.optString("timeOfDay", TimeOfDay.JEDERZEIT.name)),
+                        timeSlot = timeSlot,
+                        scheduledHour = scheduledHour,
                         durationMinutes = obj.optInt("durationMinutes", 15),
                         socialMultiplier = obj.optDouble("socialMultiplier", 0.4).toFloat(),
                         isRunning = obj.optBoolean("isRunning", false),
@@ -244,10 +377,12 @@ class PipboyRepository(context: Context) {
                         baseElapsedSeconds = obj.optLong("baseElapsedSeconds", 0L),
                         lastEffortRating = obj.optInt("lastEffortRating", 0),
                         lastLpDamage = obj.optInt("lastLpDamage", 0),
+                        lastAttributeXp = obj.optInt("lastAttributeXp", 0).coerceAtLeast(0),
                         xpReward = obj.optInt("xpReward", 20),
                         capsReward = obj.optInt("capsReward", 15),
                         isCompleted = obj.optBoolean("isCompleted", false),
                         lastCompletedDate = obj.optString("lastCompletedDate", ""),
+                        isPausedToday = obj.optBoolean("isPausedToday", false),
                         microSteps = microSteps,
                         isEssentialForLowEnergy = obj.optBoolean("isEssentialForLowEnergy", true)
                     )
@@ -276,6 +411,10 @@ class PipboyRepository(context: Context) {
             obj.put("weekInterval", q.weekInterval)
 
             obj.put("timeOfDay", q.timeOfDay.name)
+            obj.put("timeSlot", q.timeSlot.name)
+            if (q.scheduledHour != null) {
+                obj.put("scheduledHour", q.scheduledHour)
+            }
             obj.put("durationMinutes", q.durationMinutes)
             obj.put("socialMultiplier", q.socialMultiplier.toDouble())
             obj.put("isRunning", q.isRunning)
@@ -283,10 +422,12 @@ class PipboyRepository(context: Context) {
             obj.put("baseElapsedSeconds", q.baseElapsedSeconds)
             obj.put("lastEffortRating", q.lastEffortRating)
             obj.put("lastLpDamage", q.lastLpDamage)
+            obj.put("lastAttributeXp", q.lastAttributeXp.coerceAtLeast(0))
             obj.put("xpReward", q.xpReward)
             obj.put("capsReward", q.capsReward)
             obj.put("isCompleted", q.isCompleted)
             obj.put("lastCompletedDate", q.lastCompletedDate)
+            obj.put("isPausedToday", q.isPausedToday)
             obj.put("isEssentialForLowEnergy", q.isEssentialForLowEnergy)
 
             val mArray = JSONArray()
@@ -322,7 +463,9 @@ class PipboyRepository(context: Context) {
                         title = obj.getString("title"),
                         description = obj.optString("description", ""),
                         lpRestoration = obj.optInt("lpRestoration", 10),
-                        isCompleted = obj.optBoolean("isCompleted", false)
+                        isCompleted = obj.optBoolean("isCompleted", false),
+                        lastEndXpAward = obj.optInt("lastEndXpAward", 0).coerceAtLeast(0),
+                        lastGrantedHp = obj.optInt("lastGrantedHp", 0).coerceAtLeast(0)
                     )
                 )
             }
@@ -341,6 +484,8 @@ class PipboyRepository(context: Context) {
             obj.put("description", h.description)
             obj.put("lpRestoration", h.lpRestoration)
             obj.put("isCompleted", h.isCompleted)
+            obj.put("lastEndXpAward", h.lastEndXpAward.coerceAtLeast(0))
+            obj.put("lastGrantedHp", h.lastGrantedHp.coerceAtLeast(0))
             array.put(obj)
         }
         prefs.edit().putString(KEY_SURVIVAL_JSON, array.toString()).apply()

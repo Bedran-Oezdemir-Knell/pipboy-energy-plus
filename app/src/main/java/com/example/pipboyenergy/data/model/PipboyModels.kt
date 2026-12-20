@@ -10,6 +10,14 @@ enum class PipboyTab(val label: String, val code: String) {
     SETTINGS("SETT", "EINSTELLUNGEN")
 }
 
+fun tutorialTabForStep(step: Int): PipboyTab = when (step.coerceIn(0, 7)) {
+    0, 1, 2, 3 -> PipboyTab.STAT
+    4 -> PipboyTab.QUESTS
+    5 -> PipboyTab.DATA
+    6 -> PipboyTab.ITEMS
+    else -> PipboyTab.SETTINGS
+}
+
 enum class QuestCategory(val displayNameDe: String, val displayNameEn: String, val baseMultiplier: Float) {
     HOUSEHOLD("HAUSHALT (x0.4)", "HOUSEHOLD (x0.4)", 0.4f),
     WORK("ARBEIT (x0.5)", "WORK (x0.5)", 0.5f),
@@ -17,6 +25,167 @@ enum class QuestCategory(val displayNameDe: String, val displayNameEn: String, v
 
     fun getDisplayName(isEnglish: Boolean): String = if (isEnglish) displayNameEn else displayNameDe
 }
+
+enum class SpecialAttribute(val code: String, val nameDe: String, val nameEn: String) {
+    STR("STR", "STÄRKE", "STRENGTH"),
+    INT("INT", "INTELLIGENZ", "INTELLIGENCE"),
+    CHA("CHA", "CHARISMA", "CHARISMA"),
+    END("END", "AUSDAUER", "ENDURANCE")
+}
+
+data class AttributeXp(
+    val str: Int = 0,
+    val int: Int = 0,
+    val cha: Int = 0,
+    val end: Int = 0
+) {
+    fun xpFor(attribute: SpecialAttribute): Int = when (attribute) {
+        SpecialAttribute.STR -> str
+        SpecialAttribute.INT -> int
+        SpecialAttribute.CHA -> cha
+        SpecialAttribute.END -> end
+    }
+
+    fun levelFor(attribute: SpecialAttribute): Int =
+        ((xpFor(attribute) / XP_PER_ATTRIBUTE_LEVEL) + 1).coerceAtMost(MAX_ATTRIBUTE_LEVEL)
+
+    fun progressFor(attribute: SpecialAttribute): Float =
+        (xpFor(attribute) % XP_PER_ATTRIBUTE_LEVEL).toFloat() / XP_PER_ATTRIBUTE_LEVEL
+
+    fun add(attribute: SpecialAttribute, amount: Int): AttributeXp {
+        val earned = amount.coerceAtLeast(0)
+        return when (attribute) {
+            SpecialAttribute.STR -> copy(str = str + earned)
+            SpecialAttribute.INT -> copy(int = int + earned)
+            SpecialAttribute.CHA -> copy(cha = cha + earned)
+            SpecialAttribute.END -> copy(end = end + earned)
+        }
+    }
+
+    fun subtract(attribute: SpecialAttribute, amount: Int): AttributeXp {
+        val remaining = (xpFor(attribute) - amount.coerceAtLeast(0)).coerceAtLeast(0)
+        return when (attribute) {
+            SpecialAttribute.STR -> copy(str = remaining)
+            SpecialAttribute.INT -> copy(int = remaining)
+            SpecialAttribute.CHA -> copy(cha = remaining)
+            SpecialAttribute.END -> copy(end = remaining)
+        }
+    }
+
+    companion object {
+        const val XP_PER_ATTRIBUTE_LEVEL = 100
+        const val MAX_ATTRIBUTE_LEVEL = 10
+    }
+}
+
+fun AttributeXp.endRegenerationBonus(): Int =
+    (levelFor(SpecialAttribute.END) - 1).coerceAtLeast(0)
+
+fun AttributeXp.reactorXpBonus(): Int =
+    (levelFor(SpecialAttribute.INT) - 1).coerceAtLeast(0) * 2
+
+fun QuestCategory.specialAttribute(): SpecialAttribute = when (this) {
+    QuestCategory.HOUSEHOLD -> SpecialAttribute.STR
+    QuestCategory.WORK -> SpecialAttribute.INT
+    QuestCategory.SOCIAL -> SpecialAttribute.CHA
+}
+
+enum class StaticNoiseLevel {
+    OFF,
+    QUIET,
+    MEDIUM
+}
+
+enum class PerkCondition {
+    QUEST_COMPLETED,
+    DAILY_CHECKIN_COMPLETED,
+    REWARD_CLAIMED,
+    LEVEL_FIVE_REACHED,
+    STR_LEVEL_THREE,
+    INT_LEVEL_THREE,
+    CHA_LEVEL_THREE,
+    END_LEVEL_THREE
+}
+
+data class Perk(
+    val id: String,
+    val titleDe: String,
+    val titleEn: String,
+    val descriptionDe: String,
+    val descriptionEn: String,
+    val condition: PerkCondition,
+    val isUnlocked: Boolean = false
+)
+
+val PIPBOY_PERK_CATALOG = listOf(
+    Perk(
+        id = "first_quest",
+        titleDe = "ERSTER SCHRITT",
+        titleEn = "FIRST STEP",
+        descriptionDe = "Schließe eine Quest ab.",
+        descriptionEn = "Complete a quest.",
+        condition = PerkCondition.QUEST_COMPLETED
+    ),
+    Perk(
+        id = "daily_checkin",
+        titleDe = "STATUS GEPRÜFT",
+        titleEn = "STATUS CHECKED",
+        descriptionDe = "Bestätige deinen täglichen Check-in.",
+        descriptionEn = "Complete a daily check-in.",
+        condition = PerkCondition.DAILY_CHECKIN_COMPLETED
+    ),
+    Perk(
+        id = "first_reward",
+        titleDe = "GUT VERSORGT",
+        titleEn = "WELL SUPPLIED",
+        descriptionDe = "Löse deine erste Belohnung ein.",
+        descriptionEn = "Claim your first reward.",
+        condition = PerkCondition.REWARD_CLAIMED
+    ),
+    Perk(
+        id = "level_five",
+        titleDe = "ERFAHRENER BEWOHNER",
+        titleEn = "SEASONED DWELLER",
+        descriptionDe = "Erreiche Level 5.",
+        descriptionEn = "Reach level 5.",
+        condition = PerkCondition.LEVEL_FIVE_REACHED
+    ),
+    Perk(
+        id = "str_level_three",
+        titleDe = "KRAFTPAKET",
+        titleEn = "POWERHOUSE",
+        descriptionDe = "Erreiche STR-Level 3.",
+        descriptionEn = "Reach STR level 3.",
+        condition = PerkCondition.STR_LEVEL_THREE
+    ),
+    Perk(
+        id = "int_level_three",
+        titleDe = "TAKTIKER",
+        titleEn = "TACTICIAN",
+        descriptionDe = "Erreiche INT-Level 3.",
+        descriptionEn = "Reach INT level 3.",
+        condition = PerkCondition.INT_LEVEL_THREE
+    ),
+    Perk(
+        id = "cha_level_three",
+        titleDe = "DIPLOMAT",
+        titleEn = "DIPLOMAT",
+        descriptionDe = "Erreiche CHA-Level 3.",
+        descriptionEn = "Reach CHA level 3.",
+        condition = PerkCondition.CHA_LEVEL_THREE
+    ),
+    Perk(
+        id = "end_level_three",
+        titleDe = "ÜBERLEBENSKÜNSTLER",
+        titleEn = "SURVIVOR",
+        descriptionDe = "Erreiche END-Level 3.",
+        descriptionEn = "Reach END level 3.",
+        condition = PerkCondition.END_LEVEL_THREE
+    )
+)
+
+fun buildPerkList(unlockedIds: Set<String>): List<Perk> =
+    PIPBOY_PERK_CATALOG.map { it.copy(isUnlocked = it.id in unlockedIds) }
 
 enum class PlannerDay(
     val shortName: String,
@@ -56,6 +225,15 @@ enum class TimeOfDay(val displayNameDe: String, val displayNameEn: String) {
     fun getDisplayName(isEnglish: Boolean): String = if (isEnglish) displayNameEn else displayNameDe
 }
 
+enum class QuestTimeSlot(val displayNameDe: String, val displayNameEn: String) {
+    MORNING("MORGEN", "MORNING"),
+    AFTERNOON("NACHMITTAG", "AFTERNOON"),
+    EVENING("ABEND", "EVENING"),
+    ANYTIME("FLEXIBEL", "ANYTIME");
+
+    fun getDisplayName(isEnglish: Boolean): String = if (isEnglish) displayNameEn else displayNameDe
+}
+
 data class MicroStep(
     val id: String = UUID.randomUUID().toString(),
     val text: String,
@@ -70,6 +248,8 @@ data class Quest(
     val targetDays: Set<PlannerDay> = setOf(PlannerDay.MONTAG),
     val weekInterval: Int = 1,
     val timeOfDay: TimeOfDay = TimeOfDay.JEDERZEIT,
+    val timeSlot: QuestTimeSlot = QuestTimeSlot.ANYTIME,
+    val scheduledHour: Int? = null,
     val durationMinutes: Int = 15,
     val socialMultiplier: Float = 0.4f,
     val isRunning: Boolean = false,
@@ -81,8 +261,10 @@ data class Quest(
     val capsReward: Int = 15,
     val isCompleted: Boolean = false,
     val lastCompletedDate: String = "",
+    val isPausedToday: Boolean = false,
     val microSteps: List<MicroStep> = emptyList(),
-    val isEssentialForLowEnergy: Boolean = true
+    val isEssentialForLowEnergy: Boolean = true,
+    val lastAttributeXp: Int = 0
 ) {
     // Wall-clock time aware elapsed seconds (survives app backgrounding & phone locking!)
     val elapsedSeconds: Long
@@ -114,12 +296,45 @@ data class Quest(
         }
 }
 
+fun questAttributeXpAward(earnedGlobalXp: Int): Int = earnedGlobalXp.coerceIn(10, 25)
+
+fun refundQuestAttributeXp(current: AttributeXp, quest: Quest): AttributeXp {
+    val awardedXp = quest.lastAttributeXp.takeIf { it > 0 } ?: 5
+    return current.subtract(quest.category.specialAttribute(), awardedXp)
+}
+
+fun questsAvailableForRandomPick(
+    quests: List<Quest>,
+    today: PlannerDay,
+    lowEnergyMode: Boolean
+): List<Quest> = quests.filter { quest ->
+    !quest.isCompleted &&
+        !quest.isRunning &&
+        !quest.isPausedToday &&
+        today in quest.targetDays &&
+        (!lowEnergyMode || quest.isEssentialForLowEnergy)
+}
+
+fun chooseRandomQuest(
+    quests: List<Quest>,
+    today: PlannerDay,
+    lowEnergyMode: Boolean,
+    excludedQuestId: String? = null,
+    random: kotlin.random.Random = kotlin.random.Random.Default
+): Quest? {
+    val candidates = questsAvailableForRandomPick(quests, today, lowEnergyMode)
+    val rerollCandidates = candidates.filterNot { it.id == excludedQuestId }
+    return (if (rerollCandidates.isNotEmpty()) rerollCandidates else candidates).randomOrNull(random)
+}
+
 data class SurvivalHabit(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val description: String,
     val lpRestoration: Int = 10,
-    val isCompleted: Boolean = false
+    val isCompleted: Boolean = false,
+    val lastEndXpAward: Int = 0,
+    val lastGrantedHp: Int = 0
 )
 
 data class MoodLog(

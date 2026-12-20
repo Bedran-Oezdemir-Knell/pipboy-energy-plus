@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -42,6 +43,7 @@ import com.example.pipboyenergy.ui.components.PipboyButton
 import com.example.pipboyenergy.ui.components.PipboyCard
 import com.example.pipboyenergy.ui.components.PipboyProgressBar
 import com.example.pipboyenergy.ui.components.SectionChip
+import com.example.pipboyenergy.ui.components.tutorialTarget
 import com.example.pipboyenergy.ui.theme.LocalPipboyColors
 import com.example.pipboyenergy.ui.theme.PipboyTypography
 import kotlinx.coroutines.delay
@@ -61,7 +63,8 @@ fun ItemsScreen(
     onDeleteReward: (String) -> Unit,
     onTriggerAlarm: () -> Unit,
     onTickRewardTimers: () -> Unit,
-    onHealHp: (Int) -> Unit
+    onHealHp: (Int) -> Unit,
+    tutorialStep: Int? = null
 ) {
     val pipboyColors = LocalPipboyColors.current
     val strings = PipboyStrings(isEnglish)
@@ -71,6 +74,18 @@ fun ItemsScreen(
     var showGroundingTool by remember { mutableStateOf(false) }
     var showAddRewardDialog by remember { mutableStateOf(false) }
     var showAddHabitDialog by remember { mutableStateOf(false) }
+    val survivalListState = rememberLazyListState()
+
+    LaunchedEffect(tutorialStep, selectedSection, survivalHabits.size, showBreathingTool) {
+        if (tutorialStep == 6) {
+            if (selectedSection != 0) {
+                selectedSection = 0
+            } else {
+                val groundingItemIndex = survivalHabits.size + 3 + if (showBreathingTool) 1 else 0
+                survivalListState.animateScrollToItem(groundingItemIndex)
+            }
+        }
+    }
 
     // Live Ticker for Claimed Reward Countdown Timers
     val hasRunningRewardTimer = rewards.any { it.isTimerRunning && it.remainingSeconds > 0L }
@@ -109,6 +124,7 @@ fun ItemsScreen(
             0 -> {
                 // Survival Habits (LP Regenerators) & Grounding / Breathing Tools
                 LazyColumn(
+                    state = survivalListState,
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -134,7 +150,7 @@ fun ItemsScreen(
 
                     item {
                         PipboyCard(
-                            title = "LP REGENERATION",
+                            title = if (isEnglish) "HP REGENERATION" else "LP REGENERATION",
                             badgeText = strings.healthBadge,
                             borderColor = pipboyColors.primary
                         ) {
@@ -220,6 +236,12 @@ fun ItemsScreen(
 
                     item {
                         PipboyCard(
+                            modifier = Modifier.tutorialTarget(
+                                step = 6,
+                                isActive = tutorialStep == 6,
+                                accentColor = pipboyColors.primary,
+                                targetId = "items-grounding"
+                            ),
                             title = strings.radawayGrounding,
                             badgeText = strings.antiPanic,
                             borderColor = pipboyColors.secondary
@@ -319,7 +341,7 @@ fun ItemsScreen(
 
                             PipboyCard(
                                 title = "⏱️ ${reward.title}",
-                                badgeText = if (remainingSecs > 0L) "LÄUFT" else "ABGELAUFEN",
+                                badgeText = if (isEnglish) (if (remainingSecs > 0L) "RUNNING" else "EXPIRED") else (if (remainingSecs > 0L) "LÄUFT" else "ABGELAUFEN"),
                                 borderColor = if (remainingSecs > 0L) pipboyColors.primary else pipboyColors.warning
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -336,7 +358,7 @@ fun ItemsScreen(
 
                                     PipboyProgressBar(
                                         progress = progress,
-                                        label = "RESTZEIT: $timeStr MIN",
+                                        label = if (isEnglish) "TIME LEFT: $timeStr MIN" else "RESTZEIT: $timeStr MIN",
                                         barColor = if (remainingSecs <= 30L) pipboyColors.warning else pipboyColors.primary
                                     )
                                 }
@@ -439,7 +461,7 @@ fun BreathingToolCard(
 ) {
     val pipboyColors = LocalPipboyColors.current
     var secondsLeft by remember { mutableIntStateOf(4) }
-    var phase by remember { mutableStateOf("EINATMEN") }
+    var phase by remember { mutableStateOf(if (isEnglish) "INHALE (4s)" else "EINATMEN (4s)") }
     var showRegenDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -463,7 +485,7 @@ fun BreathingToolCard(
     }
 
     PipboyCard(
-        title = "STIMPAK ATEM-GUIDE",
+        title = if (isEnglish) "STIMPAK BREATHING GUIDE" else "STIMPAK ATEM-GUIDE",
         borderColor = pipboyColors.primary
     ) {
         Column(
@@ -554,8 +576,8 @@ fun GroundingToolCard(
     )
 
     PipboyCard(
-        title = "5-4-3-2-1 GROUNDING",
-        badgeText = "STEP ${currentStepIndex + 1}/5",
+        title = if (isEnglish) "5-4-3-2-1 GROUNDING" else "5-4-3-2-1 ERDUNG",
+        badgeText = if (isEnglish) "STEP ${currentStepIndex + 1}/5" else "SCHRITT ${currentStepIndex + 1}/5",
         borderColor = pipboyColors.secondary
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

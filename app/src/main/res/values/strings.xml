@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Pipboy Energy+</string>
+    <string name="shortcut_quests_short">Quests</string>
+    <string name="shortcut_quests_long">Vault-Tec Quests &amp; Planner</string>
+    <string name="shortcut_items_short">Self-Care</string>
+    <string name="shortcut_items_long">Vault-Tec Self-Care &amp; Items</string>
 </resources>

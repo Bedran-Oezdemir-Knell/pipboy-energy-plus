@@ -31,7 +31,17 @@ Eine Android-App im retro-futuristischen **Pip-Boy-3000-Design** (Kotlin & Jetpa
 
 ## Hinweis & Krisenhilfe
 
-Diese App ersetzt **keine** medizinische oder psychotherapeutische Behandlung. In akuten Krisen findest du in den App-Einstellungen kostenfreie Hotlines (z. B. Telefonseelsorge in DE: `0800 111 0 111` oder Notruf `112`).
+Pipboy Energy+ ist eine App zur **Alltagsorganisation, Produktivität und Selbsthilfe**. Sie ist keine medizinische App, stellt keine Diagnose oder Behandlung bereit und ersetzt weder professionelle Beratung noch Psychotherapie. Die Inhalte sind allgemeine Informationen und keine individuelle medizinische Empfehlung. In akuten Krisen findest du in den App-Einstellungen kostenfreie Hotlines (z. B. Telefonseelsorge in DE: `0800 111 0 111` oder Notruf `112`).
+
+### Text für das Google-Play-Store-Listing
+
+**Deutsch:** Pipboy Energy+ unterstützt Alltagsorganisation, Produktivität und Selbsthilfe mit Aufgabenplanung, Energie-Check-ins und sanften Erinnerungen. Die App ist kein Medizinprodukt, bietet keine Diagnose oder Behandlung und ersetzt keine professionelle medizinische oder psychotherapeutische Beratung.
+
+**English:** Pipboy Energy+ supports everyday organization, productivity, and self-help with task planning, energy check-ins, and gentle reminders. It is not a medical app or device, does not provide diagnosis or treatment, and does not replace professional medical or psychotherapeutic care.
+
+## Datenschutzerklärung
+
+Die Privacy Policy ist in [`privacy-policy.html`](privacy-policy.html) verfügbar. Nach Aktivierung von GitHub Pages für das Repository ist die vorgesehene öffentliche URL `https://doctorpool274.github.io/pipboy-energy-plus/privacy-policy.html`. Die Veröffentlichung muss in den Repository-Einstellungen aktiviert und anschließend geprüft werden.
 
 ## Lizenz
 

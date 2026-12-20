@@ -2,8 +2,11 @@ package com.example.pipboyenergy.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +16,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -20,8 +26,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,13 +42,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.example.pipboyenergy.data.model.PipboyStrings
 import com.example.pipboyenergy.ui.components.PipboyButton
 import com.example.pipboyenergy.ui.components.PipboyCard
+import com.example.pipboyenergy.ui.components.tutorialTarget
 import com.example.pipboyenergy.ui.theme.LocalPipboyColors
 import com.example.pipboyenergy.ui.theme.PipboyThemeStyle
 import com.example.pipboyenergy.ui.theme.PipboyTypography
+import java.util.Locale
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     currentThemeStyle: PipboyThemeStyle,
@@ -51,18 +63,61 @@ fun SettingsScreen(
     customB: Int,
     userName: String,
     vaultNumber: String,
+    arschtrittEnabled: Boolean,
+    overseerSlot10: Boolean,
+    overseerSlot15: Boolean,
+    overseerSlot18: Boolean,
+    logLockEnabled: Boolean,
     onToggleLanguage: () -> Unit,
+    onToggleLogLock: () -> Unit,
+    onToggleArschtritt: () -> Unit,
+    onUpdateOverseerSlots: (Boolean, Boolean, Boolean) -> Unit,
     onUpdateCountry: (String) -> Unit,
     onSaveRgbTheme: (Int, Int, Int) -> Unit,
     onUpdateProfile: (String, String) -> Unit,
     onExportBackup: () -> String,
+    onImportBackup: (String) -> Boolean,
     onLogout: () -> Unit,
-    onClearData: () -> Unit
+    onClearData: () -> Unit,
+    onStartTutorial: () -> Unit,
+    tutorialStep: Int? = null
 ) {
     val pipboyColors = LocalPipboyColors.current
     val strings = PipboyStrings(isEnglish, selectedCountry)
     val context = LocalContext.current
     val scrollState = rememberScrollState()
+    val backupRequester = remember { BringIntoViewRequester() }
+
+    LaunchedEffect(tutorialStep) {
+        if (tutorialStep == 7) backupRequester.bringIntoView()
+    }
+
+    var importJsonData by remember { mutableStateOf<String?>(null) }
+    var importStats by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
+    var showImportConfirmDialog by remember { mutableStateOf(false) }
+    var showInvalidJsonDialog by remember { mutableStateOf(false) }
+
+    val jsonFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            try {
+                val inputStream = context.contentResolver.openInputStream(uri)
+                val jsonStr = inputStream?.bufferedReader().use { it?.readText() }
+                if (!jsonStr.isNullOrBlank()) {
+                    val root = org.json.JSONObject(jsonStr)
+                    val qCount = org.json.JSONArray(root.optString("quests", "[]")).length()
+                    val mCount = org.json.JSONArray(root.optString("mood_logs", "[]")).length()
+                    val jCount = org.json.JSONArray(root.optString("journal", "[]")).length()
+                    importJsonData = jsonStr
+                    importStats = Triple(qCount, mCount, jCount)
+                    showImportConfirmDialog = true
+                } else {
+                    showInvalidJsonDialog = true
+                }
+            } catch (e: Exception) {
+                showInvalidJsonDialog = true
+            }
+        }
+    }
 
     var rSlider by remember { mutableFloatStateOf(customR.toFloat()) }
     var gSlider by remember { mutableFloatStateOf(customG.toFloat()) }
@@ -84,6 +139,98 @@ fun SettingsScreen(
             onClick = onToggleLanguage,
             modifier = Modifier.fillMaxWidth()
         )
+
+        PipboyButton(
+            text = strings.tutorialStart,
+            onClick = {
+                showImportConfirmDialog = false
+                showInvalidJsonDialog = false
+                importJsonData = null
+                importStats = null
+                onStartTutorial()
+            },
+            modifier = Modifier.fillMaxWidth(),
+            isSecondary = true
+        )
+
+        PipboyCard(
+            title = strings.logLockTitle,
+            badgeText = if (logLockEnabled) strings.logLockEnabled else strings.logLockDisabled
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = strings.logLockDescription,
+                    style = PipboyTypography.bodyMedium,
+                    color = pipboyColors.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = logLockEnabled,
+                    onCheckedChange = { onToggleLogLock() }
+                )
+            }
+        }
+
+        // Overseer Protocol Card in Settings
+        PipboyCard(
+            title = strings.arschtrittTitle,
+            badgeText = if (isEnglish) (if (arschtrittEnabled) "ACTIVE" else "OFF") else (if (arschtrittEnabled) "AKTIV" else "INAKTIV")
+        ) {
+            Text(
+                text = strings.arschtrittDesc,
+                style = PipboyTypography.bodyMedium,
+                color = pipboyColors.primary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            PipboyButton(
+                text = if (arschtrittEnabled) strings.arschtrittDisable else strings.arschtrittEnable,
+                onClick = onToggleArschtritt,
+                modifier = Modifier.fillMaxWidth(),
+                isSecondary = arschtrittEnabled
+            )
+
+            if (arschtrittEnabled) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = if (isEnglish) "> NOTIFICATION TIME SLOTS:" else "> BENACHRICHTIGUNGS-ZEITEN:",
+                    style = PipboyTypography.labelSmall,
+                    color = pipboyColors.secondary,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        FilterChip(
+                            text = strings.slot10Label,
+                            isSelected = overseerSlot10,
+                            onClick = { onUpdateOverseerSlots(!overseerSlot10, overseerSlot15, overseerSlot18) }
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        FilterChip(
+                            text = strings.slot15Label,
+                            isSelected = overseerSlot15,
+                            onClick = { onUpdateOverseerSlots(overseerSlot10, !overseerSlot15, overseerSlot18) }
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        FilterChip(
+                            text = strings.slot18Label,
+                            isSelected = overseerSlot18,
+                            onClick = { onUpdateOverseerSlots(overseerSlot10, overseerSlot15, !overseerSlot18) }
+                        )
+                    }
+                }
+            }
+        }
 
         // Region / Country Selector Card
         PipboyCard(
@@ -119,7 +266,10 @@ fun SettingsScreen(
         }
 
         // RGB Color Sliders Section
-        PipboyCard(title = strings.rgbSliders, badgeText = strings.displayColor) {
+        PipboyCard(
+            title = strings.rgbSliders,
+            badgeText = strings.displayColor
+        ) {
             Text(
                 text = strings.rgbDesc,
                 style = PipboyTypography.bodyMedium,
@@ -270,19 +420,27 @@ fun SettingsScreen(
             )
         }
 
-        // JSON Backup Export Card
+        // JSON Backup Export & Import Card
         PipboyCard(
+            modifier = Modifier
+                .bringIntoViewRequester(backupRequester)
+                .tutorialTarget(
+                    step = 7,
+                    isActive = tutorialStep == 7,
+                    accentColor = pipboyColors.primary,
+                    targetId = "settings-backup"
+                ),
             title = if (isEnglish) "DATA BACKUP (JSON)" else "DATEN-SICHERUNG (JSON)",
-            badgeText = "BACKUP"
+            badgeText = if (isEnglish) "BACKUP" else "SICHERUNG"
         ) {
             Text(
-                text = if (isEnglish) "Export your Pip-Boy data as JSON or share your backup:" else "Exportiere deine Pip-Boy Daten als JSON-Backup oder teile deine Daten:",
+                text = if (isEnglish) "Export, share or import your Pip-Boy data as JSON:" else "Exportiere, teile oder importiere deine Pip-Boy Daten als JSON-Backup:",
                 style = PipboyTypography.bodyMedium,
                 color = pipboyColors.primary
             )
             Spacer(modifier = Modifier.height(8.dp))
             PipboyButton(
-                text = if (isEnglish) "SHARE JSON BACKUP" else "JSON BACKUP TEILEN",
+                text = strings.exportJsonButton,
                 onClick = {
                     val json = onExportBackup()
                     val sendIntent = Intent().apply {
@@ -294,6 +452,13 @@ fun SettingsScreen(
                     context.startActivity(shareIntent)
                 },
                 modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            PipboyButton(
+                text = strings.importJsonButton,
+                onClick = { jsonFileLauncher.launch("application/json") },
+                modifier = Modifier.fillMaxWidth(),
+                isSecondary = true
             )
         }
 
@@ -383,5 +548,79 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             isWarning = true
         )
+    }
+
+    if (showImportConfirmDialog && importStats != null) {
+        val (q, m, j) = importStats!!
+        Dialog(onDismissRequest = { showImportConfirmDialog = false }) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(pipboyColors.surface)
+                    .border(2.dp, pipboyColors.primary)
+                    .padding(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = strings.importSuccessTitle,
+                        style = PipboyTypography.titleMedium,
+                        color = pipboyColors.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = String.format(Locale.getDefault(), strings.importSuccessMessage, q, m, j),
+                        style = PipboyTypography.bodyMedium,
+                        color = pipboyColors.primary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        PipboyButton(
+                            text = strings.cancel,
+                            onClick = { showImportConfirmDialog = false },
+                            isSecondary = true
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        PipboyButton(
+                            text = strings.save,
+                            onClick = {
+                                if (importJsonData != null) {
+                                    onImportBackup(importJsonData!!)
+                                }
+                                showImportConfirmDialog = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showInvalidJsonDialog) {
+        Dialog(onDismissRequest = { showInvalidJsonDialog = false }) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(pipboyColors.surface)
+                    .border(2.dp, pipboyColors.warning)
+                    .padding(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = strings.invalidJsonFormat,
+                        style = PipboyTypography.titleMedium,
+                        color = pipboyColors.warning,
+                        fontWeight = FontWeight.Bold
+                    )
+                    PipboyButton(
+                        text = strings.cancel,
+                        onClick = { showInvalidJsonDialog = false },
+                        isSecondary = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
     }
 }

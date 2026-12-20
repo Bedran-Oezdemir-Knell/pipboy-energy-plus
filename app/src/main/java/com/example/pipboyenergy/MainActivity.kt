@@ -1,21 +1,33 @@
 package com.example.pipboyenergy
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.media.MediaPlayer
+import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,12 +40,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
+import com.example.pipboyenergy.data.model.PipboyStrings
 import com.example.pipboyenergy.data.model.PipboyTab
+import com.example.pipboyenergy.data.model.tutorialTabForStep
 import com.example.pipboyenergy.ui.components.DailyLpCheckinDialog
+import com.example.pipboyenergy.ui.components.PipboyButton
+import com.example.pipboyenergy.ui.components.DataTabLockScreen
 import com.example.pipboyenergy.ui.components.PipboyTabBar
 import com.example.pipboyenergy.ui.components.PipboyTopHeader
 import com.example.pipboyenergy.ui.components.ScanlineOverlay
 import com.example.pipboyenergy.ui.components.TerminalHackingDialog
+import com.example.pipboyenergy.ui.components.TutorialOverlay
+import com.example.pipboyenergy.ui.components.LocalTutorialTargetBounds
+import com.example.pipboyenergy.ui.components.TutorialTargetBounds
 import com.example.pipboyenergy.ui.components.VaultTecSplashScreen
 import com.example.pipboyenergy.ui.components.WelcomeLoginDialog
 import com.example.pipboyenergy.ui.screens.DataScreen
@@ -47,12 +71,18 @@ import com.example.pipboyenergy.ui.theme.PipboyThemeStyle
 import com.example.pipboyenergy.ui.viewmodel.PipboyViewModel
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private val viewModel: PipboyViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
+            }
+        }
 
         val rootLayout = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
@@ -66,8 +96,55 @@ class MainActivity : ComponentActivity() {
             setContent {
                 val uiState by viewModel.uiState.collectAsState()
                 var isLoading by remember { mutableStateOf(true) }
+                var dataTabUnlocked by remember { mutableStateOf(false) }
+                var dataLockError by remember { mutableStateOf<String?>(null) }
                 val context = LocalContext.current
                 var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+                val strings = PipboyStrings(uiState.isEnglish, uiState.selectedCountry)
+                val promptInfo = remember(uiState.isEnglish) {
+                    val builder = BiometricPrompt.PromptInfo.Builder()
+                        .setTitle(strings.logLockPromptTitle)
+                        .setSubtitle(strings.logLockPromptSubtitle)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        builder.setAllowedAuthenticators(
+                            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                        )
+                    } else {
+                        builder.setDeviceCredentialAllowed(true)
+                    }
+                    builder.build()
+                }
+                val biometricPrompt = remember {
+                    BiometricPrompt(
+                        this@MainActivity,
+                        ContextCompat.getMainExecutor(this@MainActivity),
+                        object : BiometricPrompt.AuthenticationCallback() {
+                            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                dataTabUnlocked = true
+                                dataLockError = null
+                            }
+
+                            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                dataLockError = errString.toString()
+                            }
+
+                            override fun onAuthenticationFailed() {
+                                dataLockError = strings.logLockRequiredDescription
+                            }
+                        }
+                    )
+                }
+
+                LaunchedEffect(uiState.selectedTab, uiState.logLockEnabled) {
+                    if (uiState.selectedTab != PipboyTab.DATA) {
+                        dataTabUnlocked = false
+                        dataLockError = null
+                    } else if (uiState.logLockEnabled && !dataTabUnlocked) {
+                        dataLockError = null
+                        biometricPrompt.authenticate(promptInfo)
+                    }
+                }
 
                 // Manage Atomic Siren Sound Loop when Alarm is triggered (seeks to second 4 to skip silence!)
                 LaunchedEffect(uiState.isAlarmActive) {
@@ -116,6 +193,15 @@ class MainActivity : ComponentActivity() {
                 )
                 val coroutineScope = rememberCoroutineScope()
 
+                LaunchedEffect(uiState.showTutorial, uiState.tutorialStep) {
+                    if (uiState.showTutorial) {
+                        val targetPage = tutorialTabForStep(uiState.tutorialStep).ordinal
+                        if (targetPage in 0 until pagerState.pageCount) {
+                            pagerState.animateScrollToPage(targetPage)
+                        }
+                    }
+                }
+
                 // Clean single-direction Sync: update ViewModel ONLY when Pager has fully settled!
                 LaunchedEffect(pagerState) {
                     snapshotFlow { pagerState.settledPage }.collect { settledPage ->
@@ -132,6 +218,11 @@ class MainActivity : ComponentActivity() {
                     customG = uiState.customG,
                     customB = uiState.customB
                 ) {
+                    val tutorialTargetBounds = remember { TutorialTargetBounds() }
+                    CompositionLocalProvider(
+                        LocalTutorialTargetBounds provides tutorialTargetBounds
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
                     if (isLoading) {
                         VaultTecSplashScreen(
                             isEnglish = uiState.isEnglish,
@@ -187,31 +278,59 @@ class MainActivity : ComponentActivity() {
                                                     maxHp = uiState.maxHp,
                                                     lowEnergyMode = uiState.lowEnergyMode,
                                                     isEnglish = uiState.isEnglish,
-                                                    onToggleLowEnergy = { viewModel.toggleLowEnergyMode() }
+                                                    quests = uiState.quests,
+                                                    attributeXp = uiState.attributeXp,
+                                                    perks = uiState.perks,
+                                                    staticNoiseLevel = uiState.staticNoiseLevel,
+                                                    isScreenActive = uiState.selectedTab == PipboyTab.STAT,
+                                                    onToggleLowEnergy = { viewModel.toggleLowEnergyMode() },
+                                                    onStaticNoiseLevelChange = { viewModel.updateStaticNoiseLevel(it) },
+                                                    onAddXpAndCaps = { xp, caps -> viewModel.addXpAndCaps(xp, caps) },
+                                                    tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
                                                 )
                                                 PipboyTab.QUESTS -> QuestsScreen(
                                                     quests = uiState.quests,
+                                                    moodLogs = uiState.moodLogs,
+                                                    journalEntries = uiState.journalEntries,
                                                     currentAp = uiState.currentAp,
                                                     lowEnergyMode = uiState.lowEnergyMode,
                                                     isEnglish = uiState.isEnglish,
                                                     onStartTimer = { viewModel.startQuestTimer(it) },
                                                     onStopTimer = { viewModel.stopQuestTimer(it) },
                                                     onPauseTimer = { viewModel.pauseQuestTimer(it) },
+                                                    onPauseQuestForToday = { viewModel.pauseQuestForToday(it) },
+                                                    onPauseAllRemainingQuestsForToday = { viewModel.pauseAllRemainingQuestsForToday() },
                                                     onTickTimers = { viewModel.tickQuestTimers() },
                                                     onCompleteQuestWithEffort = { quest, effort -> viewModel.completeQuestWithEffort(quest, effort) },
                                                     onUncompleteQuest = { viewModel.uncompleteQuest(it) },
                                                     onDeleteQuest = { viewModel.deleteQuest(it) },
                                                     onToggleEssential = { viewModel.toggleQuestEssential(it) },
                                                     onToggleMicroStepCompleted = { quest, step -> viewModel.toggleMicroStepCompleted(quest, step) },
-                                                    onAddQuest = { viewModel.addQuest(it) }
+                                                    onAddQuest = { viewModel.addQuest(it) },
+                                                    onRollRandomQuest = { category -> viewModel.rollRandomQuest(category) },
+                                                    tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
                                                 )
-                                                PipboyTab.DATA -> DataScreen(
-                                                    moodLogs = uiState.moodLogs,
-                                                    journalEntries = uiState.journalEntries,
-                                                    isEnglish = uiState.isEnglish,
-                                                    onAddMoodLog = { viewModel.addMoodLog(it) },
-                                                    onAddJournalEntry = { viewModel.addJournalEntry(it) }
-                                                )
+                                                PipboyTab.DATA -> if (uiState.logLockEnabled && !dataTabUnlocked) {
+                                                    DataTabLockScreen(
+                                                        strings = strings,
+                                                        error = dataLockError,
+                                                        onUnlock = {
+                                                            dataLockError = null
+                                                            biometricPrompt.authenticate(promptInfo)
+                                                        }
+                                                    )
+                                                } else {
+                                                    DataScreen(
+                                                        moodLogs = uiState.moodLogs,
+                                                        journalEntries = uiState.journalEntries,
+                                                        quests = uiState.quests,
+                                                        isEnglish = uiState.isEnglish,
+                                                        onAddMoodLog = { viewModel.addMoodLog(it) },
+                                                        onAddJournalEntry = { viewModel.addJournalEntry(it) },
+                                                        onAddQuest = { viewModel.addQuest(it) },
+                                                        tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
+                                                    )
+                                                }
                                                 PipboyTab.ITEMS -> ItemsScreen(
                                                     caps = uiState.caps,
                                                     rewards = uiState.rewards,
@@ -225,7 +344,8 @@ class MainActivity : ComponentActivity() {
                                                     onDeleteReward = { viewModel.deleteReward(it) },
                                                     onTriggerAlarm = { viewModel.triggerAlarm() },
                                                     onTickRewardTimers = { viewModel.tickRewardTimers() },
-                                                    onHealHp = { viewModel.healHp(it) }
+                                                    onHealHp = { viewModel.healHp(it) },
+                                                    tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
                                                 )
                                                 PipboyTab.SETTINGS -> SettingsScreen(
                                                     currentThemeStyle = uiState.themeStyle,
@@ -236,13 +356,24 @@ class MainActivity : ComponentActivity() {
                                                     customB = uiState.customB,
                                                     userName = uiState.userName,
                                                     vaultNumber = uiState.vaultNumber,
+                                                    arschtrittEnabled = uiState.arschtrittEnabled,
+                                                    overseerSlot10 = uiState.overseerSlot10,
+                                                    overseerSlot15 = uiState.overseerSlot15,
+                                                    overseerSlot18 = uiState.overseerSlot18,
+                                                    logLockEnabled = uiState.logLockEnabled,
                                                     onToggleLanguage = { viewModel.toggleLanguage() },
+                                                    onToggleLogLock = { viewModel.toggleLogLock() },
+                                                    onToggleArschtritt = { viewModel.toggleArschtritt() },
+                                                    onUpdateOverseerSlots = { s10, s15, s18 -> viewModel.updateOverseerSlots(s10, s15, s18) },
                                                     onUpdateCountry = { viewModel.updateCountry(it) },
                                                     onSaveRgbTheme = { r, g, b -> viewModel.saveRgbThemeOnly(r, g, b) },
                                                     onUpdateProfile = { name, vault -> viewModel.updateProfile(name, vault) },
                                                     onExportBackup = { viewModel.exportBackupJson() },
+                                                    onImportBackup = { viewModel.importBackupJson(it) },
                                                     onLogout = { viewModel.logout() },
-                                                    onClearData = { viewModel.clearAllData() }
+                                                    onClearData = { viewModel.clearAllData() },
+                                                    onStartTutorial = { viewModel.startTutorial() },
+                                                    tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
                                                 )
                                             }
                                         }
@@ -275,7 +406,67 @@ class MainActivity : ComponentActivity() {
                                         onSolveMinigame = { viewModel.stopAlarm() }
                                     )
                                 }
+
+                                if (uiState.showWhatsNew) {
+                                    Dialog(onDismissRequest = { viewModel.dismissWhatsNew() }) {
+                                        val colors = LocalPipboyColors.current
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(colors.surface)
+                                                .border(2.dp, colors.primary)
+                                                .padding(18.dp),
+                                        ) {
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                                            ) {
+                                                Text(
+                                                    text = strings.whatsNewTitle,
+                                                    style = com.example.pipboyenergy.ui.theme.PipboyTypography.titleMedium,
+                                                    color = colors.primary,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    text = strings.whatsNewBody,
+                                                    style = com.example.pipboyenergy.ui.theme.PipboyTypography.bodyMedium,
+                                                    color = colors.primary,
+                                                    textAlign = TextAlign.Start
+                                                )
+                                                PipboyButton(
+                                                    text = strings.whatsNewDismiss,
+                                                    onClick = { viewModel.dismissWhatsNew() },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                        }
+
+                                    }
+                                }
+
                             }
+
+                        }
+                    }
+
+                    if (
+                        !isLoading &&
+                        uiState.showTutorial &&
+                        uiState.isLoggedIn &&
+                        !uiState.isDailyCheckinNeeded &&
+                        !uiState.showWhatsNew &&
+                        !uiState.isAlarmActive
+                    ) {
+                        TutorialOverlay(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(50f),
+                            step = uiState.tutorialStep,
+                            strings = strings,
+                            onPrevious = { viewModel.previousTutorialStep() },
+                            onNext = { viewModel.nextTutorialStep() },
+                            onSkip = { viewModel.completeOrSkipTutorial() }
+                        )
+                    }
                         }
                     }
                 }

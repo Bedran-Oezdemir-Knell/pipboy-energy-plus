@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
@@ -36,16 +38,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.pipboyenergy.data.model.JournalEntry
 import com.example.pipboyenergy.data.model.MicroStep
+import com.example.pipboyenergy.data.model.MoodLog
 import com.example.pipboyenergy.data.model.PipboyStrings
 import com.example.pipboyenergy.data.model.PlannerDay
 import com.example.pipboyenergy.data.model.Quest
 import com.example.pipboyenergy.data.model.QuestCategory
+import com.example.pipboyenergy.data.model.QuestTimeSlot
 import com.example.pipboyenergy.ui.components.PipboyButton
 import com.example.pipboyenergy.ui.components.PipboyCard
+import com.example.pipboyenergy.ui.components.PipboyProgressBar
+import com.example.pipboyenergy.ui.components.tutorialTarget
 import com.example.pipboyenergy.ui.theme.LocalPipboyColors
 import com.example.pipboyenergy.ui.theme.PipboyTypography
 import kotlinx.coroutines.delay
@@ -54,19 +63,25 @@ import java.util.Locale
 @Composable
 fun QuestsScreen(
     quests: List<Quest>,
+    moodLogs: List<MoodLog> = emptyList(),
+    journalEntries: List<JournalEntry> = emptyList(),
     currentAp: Int,
     lowEnergyMode: Boolean,
     isEnglish: Boolean,
     onStartTimer: (String) -> Unit,
     onStopTimer: (String) -> Unit,
     onPauseTimer: (String) -> Unit,
+    onPauseQuestForToday: (String) -> Unit,
+    onPauseAllRemainingQuestsForToday: () -> Unit,
     onTickTimers: () -> Unit,
     onCompleteQuestWithEffort: (Quest, Int) -> Unit,
     onUncompleteQuest: (Quest) -> Unit,
     onDeleteQuest: (String) -> Unit,
     onToggleEssential: (Quest) -> Unit,
     onToggleMicroStepCompleted: (Quest, MicroStep) -> Unit,
-    onAddQuest: (Quest) -> Unit
+    onAddQuest: (Quest) -> Unit,
+    onRollRandomQuest: (QuestCategory?) -> Quest?,
+    tutorialStep: Int? = null
 ) {
     val pipboyColors = LocalPipboyColors.current
     val strings = PipboyStrings(isEnglish)
@@ -74,7 +89,17 @@ fun QuestsScreen(
     var selectedCategoryFilter by remember { mutableStateOf<QuestCategory?>(null) }
     var showCompleted by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showRandomQuestDialog by remember { mutableStateOf(false) }
+    var randomQuest by remember { mutableStateOf<Quest?>(null) }
+    var randomQuestCategory by remember { mutableStateOf<QuestCategory?>(null) }
+    var notEnoughCapsForRandomQuest by remember { mutableStateOf(false) }
     var questToRate by remember { mutableStateOf<Quest?>(null) }
+    var activeRoutineQuest by remember { mutableStateOf<Quest?>(null) }
+    val questListState = rememberLazyListState()
+
+    LaunchedEffect(tutorialStep) {
+        if (tutorialStep == 4) questListState.animateScrollToItem(0)
+    }
 
     // Live Stopwatch Ticker Loop
     val hasRunningTimer = quests.any { it.isRunning }
@@ -85,21 +110,33 @@ fun QuestsScreen(
         }
     }
 
-    // Filter quests by Day, Category, Low Energy Mode, and Completion Hiding
+    // Filter quests by Day, Category, Low Energy Mode, Completion, and Paused Today
     val visibleQuests = quests.filter { quest ->
         val passesLowEnergy = !lowEnergyMode || quest.isEssentialForLowEnergy
         val passesDay = selectedDayFilter == null || quest.targetDays.contains(selectedDayFilter)
         val passesCategory = selectedCategoryFilter == null || quest.category == selectedCategoryFilter
         val passesCompletion = showCompleted || !quest.isCompleted
-        passesLowEnergy && passesDay && passesCategory && passesCompletion
+        val passesPaused = showCompleted || !quest.isPausedToday
+        passesLowEnergy && passesDay && passesCategory && passesCompletion && passesPaused
     }
 
     val completedCount = quests.count { it.isCompleted }
 
+    fun rollRandomQuest(category: QuestCategory? = randomQuestCategory) {
+        val rolledQuest = onRollRandomQuest(category)
+        if (rolledQuest == null) {
+            notEnoughCapsForRandomQuest = true
+        } else {
+            randomQuest = rolledQuest
+            notEnoughCapsForRandomQuest = false
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(12.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Low Energy Notice
         if (lowEnergyMode) {
@@ -108,31 +145,94 @@ fun QuestsScreen(
                     .fillMaxWidth()
                     .background(pipboyColors.surface)
                     .border(1.dp, pipboyColors.primary)
-                    .padding(8.dp)
+                    .padding(10.dp)
             ) {
                 Text(
                     text = strings.lowEnergyNotice,
                     style = PipboyTypography.labelSmall,
-                    color = pipboyColors.primary,
-                    fontWeight = FontWeight.Bold
+                    color = pipboyColors.primary
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        // Wochentage Auswahl (Day Selector Bar)
-        Text(
-            text = strings.weeklyPlanner,
-            style = PipboyTypography.labelSmall,
-            color = pipboyColors.secondary,
-            fontWeight = FontWeight.Bold
+        PipboyButton(
+            text = strings.randomQuest,
+            onClick = {
+                randomQuestCategory = null
+                randomQuest = null
+                notEnoughCapsForRandomQuest = false
+                showRandomQuestDialog = true
+            },
+            isSecondary = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .tutorialTarget(
+                    step = 4,
+                    isActive = tutorialStep == 4,
+                    accentColor = pipboyColors.primary,
+                    targetId = "quests-random-button"
+                )
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
+        // Collapsible Monthly Heatmap Window
+        var showHeatmapWindow by remember { mutableStateOf(false) }
 
+        PipboyButton(
+            text = if (showHeatmapWindow) "${strings.toggleHeatmapWindow} ▲" else "${strings.toggleHeatmapWindow} ▼",
+            onClick = { showHeatmapWindow = !showHeatmapWindow },
+            isSecondary = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        AnimatedVisibility(visible = showHeatmapWindow) {
+            Column {
+                Spacer(modifier = Modifier.height(4.dp))
+                EnergyCalendarGrid(
+                    moodLogs = moodLogs,
+                    journalEntries = journalEntries,
+                    quests = quests,
+                    isEnglish = isEnglish,
+                    onAddQuest = onAddQuest
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+        }
+
+        // Top Header: Planner title & "Rest auf morgen" Button with generous vertical spacing
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.weeklyPlanner,
+                    style = PipboyTypography.titleMedium,
+                    color = pipboyColors.secondary,
+                    fontWeight = FontWeight.Bold
+                )
+
+                PipboyButton(
+                    text = strings.addTask,
+                    onClick = { showAddDialog = true }
+                )
+            }
+
+            PipboyButton(
+                text = strings.rescheduleAllRemaining,
+                onClick = onPauseAllRemainingQuestsForToday,
+                isSecondary = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        // Day Filter Selector (Mon - Sun / All) with generous spacing
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
                 FilterChip(
@@ -143,75 +243,56 @@ fun QuestsScreen(
             }
             items(PlannerDay.entries) { day ->
                 FilterChip(
-                    text = day.shortName,
+                    text = if (strings.isEnglish) day.shortNameEn else day.shortName,
                     isSelected = selectedDayFilter == day,
                     onClick = { selectedDayFilter = day }
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Category Filter Tabs, Show Completed Toggle & Add Button
-        Row(
+        // Category Filter Tabs & Show Completed Toggle with generous spacing
+        LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                item {
-                    FilterChip(
-                        text = strings.allCategories,
-                        isSelected = selectedCategoryFilter == null,
-                        onClick = { selectedCategoryFilter = null }
-                    )
-                }
-                item {
-                    FilterChip(
-                        text = strings.household,
-                        isSelected = selectedCategoryFilter == QuestCategory.HOUSEHOLD,
-                        onClick = { selectedCategoryFilter = QuestCategory.HOUSEHOLD }
-                    )
-                }
-                item {
-                    FilterChip(
-                        text = strings.work,
-                        isSelected = selectedCategoryFilter == QuestCategory.WORK,
-                        onClick = { selectedCategoryFilter = QuestCategory.WORK }
-                    )
-                }
-                item {
-                    FilterChip(
-                        text = strings.social,
-                        isSelected = selectedCategoryFilter == QuestCategory.SOCIAL,
-                        onClick = { selectedCategoryFilter = QuestCategory.SOCIAL }
-                    )
-                }
-                if (completedCount > 0) {
-                    item {
-                        FilterChip(
-                            text = if (showCompleted) "${strings.showCompleted} ($completedCount)" else "${strings.hideCompleted} ($completedCount)",
-                            isSelected = showCompleted,
-                            onClick = { showCompleted = !showCompleted }
-                        )
-                    }
-                }
+            item {
+                FilterChip(
+                    text = strings.allCategories,
+                    isSelected = selectedCategoryFilter == null,
+                    onClick = { selectedCategoryFilter = null }
+                )
             }
-
-            Spacer(modifier = Modifier.width(6.dp))
-
-            PipboyButton(
-                text = strings.addTask,
-                onClick = { showAddDialog = true }
-            )
+            item {
+                FilterChip(
+                    text = strings.household,
+                    isSelected = selectedCategoryFilter == QuestCategory.HOUSEHOLD,
+                    onClick = { selectedCategoryFilter = QuestCategory.HOUSEHOLD }
+                )
+            }
+            item {
+                FilterChip(
+                    text = strings.work,
+                    isSelected = selectedCategoryFilter == QuestCategory.WORK,
+                    onClick = { selectedCategoryFilter = QuestCategory.WORK }
+                )
+            }
+            item {
+                FilterChip(
+                    text = strings.social,
+                    isSelected = selectedCategoryFilter == QuestCategory.SOCIAL,
+                    onClick = { selectedCategoryFilter = QuestCategory.SOCIAL }
+                )
+            }
+            item {
+                FilterChip(
+                    text = if (showCompleted) "${strings.showCompleted} ($completedCount)" else "${strings.hideCompleted} ($completedCount)",
+                    isSelected = showCompleted,
+                    onClick = { showCompleted = !showCompleted }
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Quest List
+        // Quest List grouped into Tages-Timeline Slots (MORGEN, NACHMITTAG, ABEND, FLEXIBEL)
         if (visibleQuests.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -222,36 +303,92 @@ fun QuestsScreen(
                 Text(
                     text = if (completedCount > 0 && !showCompleted) strings.allQuestsDone else strings.noQuestsFilter,
                     style = PipboyTypography.bodyMedium,
-                    color = pipboyColors.textDim
+                    color = pipboyColors.textDim,
+                    textAlign = TextAlign.Center
                 )
             }
         } else {
+            val morningQuests = visibleQuests.filter { it.timeSlot == QuestTimeSlot.MORNING }
+            val afternoonQuests = visibleQuests.filter { it.timeSlot == QuestTimeSlot.AFTERNOON }
+            val eveningQuests = visibleQuests.filter { it.timeSlot == QuestTimeSlot.EVENING }
+            val anytimeQuests = visibleQuests.filter { it.timeSlot == QuestTimeSlot.ANYTIME }
+
+            val slots = listOf(
+                Triple(QuestTimeSlot.MORNING, strings.morningSlot, morningQuests),
+                Triple(QuestTimeSlot.AFTERNOON, strings.afternoonSlot, afternoonQuests),
+                Triple(QuestTimeSlot.EVENING, strings.eveningSlot, eveningQuests),
+                Triple(QuestTimeSlot.ANYTIME, strings.anytimeSlot, anytimeQuests)
+            )
+
             LazyColumn(
+                state = questListState,
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(visibleQuests, key = { it.id }) { quest ->
-                    QuestCardItem(
-                        quest = quest,
-                        strings = strings,
-                        onStartTimer = { onStartTimer(quest.id) },
-                        onStopTimer = {
-                            onStopTimer(quest.id)
-                            questToRate = quests.find { it.id == quest.id } ?: quest.copy(
-                                isRunning = false,
-                                startTimeMillis = 0L,
-                                baseElapsedSeconds = quest.elapsedSeconds
+                slots.forEach { (slot, slotTitle, slotQuests) ->
+                    if (slotQuests.isNotEmpty()) {
+                        item(key = "header_${slot.name}") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(pipboyColors.dark)
+                                    .border(1.dp, pipboyColors.primary)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "> $slotTitle (${slotQuests.size})",
+                                    style = PipboyTypography.labelMedium,
+                                    color = pipboyColors.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        items(slotQuests, key = { it.id }) { quest ->
+                            QuestCardItem(
+                                quest = quest,
+                                strings = strings,
+                                onStartTimer = { onStartTimer(quest.id) },
+                                onStopTimer = {
+                                    onStopTimer(quest.id)
+                                    questToRate = quests.find { it.id == quest.id } ?: quest.copy(
+                                        isRunning = false,
+                                        startTimeMillis = 0L,
+                                        baseElapsedSeconds = quest.elapsedSeconds
+                                    )
+                                },
+                                onPauseTimer = { onPauseTimer(quest.id) },
+                                onRescheduleGently = { onPauseQuestForToday(quest.id) },
+                                onStartRoutine = { activeRoutineQuest = quest },
+                                onUncompleteClick = { onUncompleteQuest(quest) },
+                                onDeleteQuest = { onDeleteQuest(quest.id) },
+                                onToggleEssential = { onToggleEssential(quest) },
+                                onToggleMicroStepCompleted = { step -> onToggleMicroStepCompleted(quest, step) }
                             )
-                        },
-                        onPauseTimer = { onPauseTimer(quest.id) },
-                        onUncompleteClick = { onUncompleteQuest(quest) },
-                        onDeleteQuest = { onDeleteQuest(quest.id) },
-                        onToggleEssential = { onToggleEssential(quest) },
-                        onToggleMicroStepCompleted = { step -> onToggleMicroStepCompleted(quest, step) }
-                    )
+                        }
+                    }
                 }
             }
         }
+    }
+
+    // Routine Focus Mode Modal / Overlay
+    activeRoutineQuest?.let { quest ->
+        RoutineFocusModal(
+            quest = quest,
+            strings = strings,
+            onDismiss = { activeRoutineQuest = null },
+            onStepCompleted = { step ->
+                onToggleMicroStepCompleted(quest, step.copy(isCompleted = true))
+            },
+            onCompleteRoutine = {
+                val targetQuest = activeRoutineQuest
+                activeRoutineQuest = null
+                if (targetQuest != null) {
+                    questToRate = targetQuest
+                }
+            }
+        )
     }
 
     // Effort Rating Dialog when stopping timer and finishing a task
@@ -278,6 +415,144 @@ fun QuestsScreen(
             }
         )
     }
+
+    if (showRandomQuestDialog) {
+        RandomQuestDialog(
+            quest = randomQuest,
+            selectedCategory = randomQuestCategory,
+            notEnoughCaps = notEnoughCapsForRandomQuest,
+            strings = strings,
+            onDismiss = {
+                showRandomQuestDialog = false
+                randomQuest = null
+                notEnoughCapsForRandomQuest = false
+            },
+            onCategorySelected = { category ->
+                if (randomQuestCategory != category) {
+                    randomQuestCategory = category
+                    randomQuest = null
+                    notEnoughCapsForRandomQuest = false
+                }
+            },
+            onReroll = { rollRandomQuest() },
+            onAccept = {
+                randomQuest?.let { quest ->
+                    onAddQuest(quest)
+                    showRandomQuestDialog = false
+                    randomQuest = null
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun RandomQuestDialog(
+    quest: Quest?,
+    selectedCategory: QuestCategory?,
+    notEnoughCaps: Boolean,
+    strings: PipboyStrings,
+    onDismiss: () -> Unit,
+    onCategorySelected: (QuestCategory?) -> Unit,
+    onReroll: () -> Unit,
+    onAccept: () -> Unit
+) {
+    val pipboyColors = LocalPipboyColors.current
+
+    Dialog(onDismissRequest = onDismiss) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(pipboyColors.surface)
+                .border(2.dp, pipboyColors.primary)
+                .padding(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = strings.randomQuestTitle,
+                    style = PipboyTypography.titleMedium,
+                    color = pipboyColors.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            text = strings.randomQuestAllCategories,
+                            isSelected = selectedCategory == null,
+                            onClick = { onCategorySelected(null) }
+                        )
+                    }
+                    items(QuestCategory.entries) { category ->
+                        FilterChip(
+                            text = when (category) {
+                                QuestCategory.HOUSEHOLD -> strings.household
+                                QuestCategory.WORK -> strings.work
+                                QuestCategory.SOCIAL -> strings.social
+                            },
+                            isSelected = selectedCategory == category,
+                            onClick = { onCategorySelected(category) }
+                        )
+                    }
+                }
+                if (notEnoughCaps) {
+                    Text(
+                        text = strings.notEnoughCaps,
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.warning,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (quest != null) {
+                    Text(
+                        text = quest.title,
+                        style = PipboyTypography.titleMedium,
+                        color = pipboyColors.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (quest.description.isNotBlank()) {
+                        Text(
+                            text = quest.description,
+                            style = PipboyTypography.bodyMedium,
+                            color = pipboyColors.secondary
+                        )
+                    }
+                    Text(
+                        text = "${quest.category.getDisplayName(strings.isEnglish)} | ${quest.durationMinutes} MIN",
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.secondary
+                    )
+                } else if (!notEnoughCaps) {
+                    Text(
+                        text = strings.randomQuestEmpty,
+                        style = PipboyTypography.bodyMedium,
+                        color = pipboyColors.secondary
+                    )
+                }
+                if (quest != null) {
+                    PipboyButton(
+                        text = strings.randomQuestAccept,
+                        onClick = onAccept,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                PipboyButton(
+                    text = if (quest == null) strings.randomQuestRoll else strings.randomQuestReroll,
+                    onClick = onReroll,
+                    modifier = Modifier.fillMaxWidth(),
+                    isSecondary = true
+                )
+                PipboyButton(
+                    text = strings.randomQuestClose,
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    isSecondary = true
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -290,11 +565,11 @@ fun FilterChip(
 
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(4.dp))
             .background(if (isSelected) pipboyColors.primary else pipboyColors.surface)
             .border(1.dp, pipboyColors.primary)
             .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Text(
             text = text,
@@ -312,6 +587,8 @@ fun QuestCardItem(
     onStartTimer: () -> Unit,
     onStopTimer: () -> Unit,
     onPauseTimer: () -> Unit,
+    onRescheduleGently: () -> Unit,
+    onStartRoutine: () -> Unit,
     onUncompleteClick: () -> Unit,
     onDeleteQuest: () -> Unit,
     onToggleEssential: () -> Unit,
@@ -334,7 +611,10 @@ fun QuestCardItem(
     PipboyCard(
         borderColor = borderColor
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             // Top Meta Row: Category Badge (Left) & Essential Box (Right)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -345,7 +625,7 @@ fun QuestCardItem(
                     modifier = Modifier
                         .background(pipboyColors.dark)
                         .border(1.dp, borderColor)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = categoryBadgeText,
@@ -361,10 +641,10 @@ fun QuestCardItem(
                         .background(if (quest.isEssentialForLowEnergy) pipboyColors.primary else pipboyColors.dark)
                         .border(1.dp, pipboyColors.primary)
                         .clickable { onToggleEssential() }
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = if (quest.isEssentialForLowEnergy) "⚡ ESSENTIAL" else "⚪ OPTIONAL",
+                        text = if (quest.isEssentialForLowEnergy) (if (strings.isEnglish) "⚡ ESSENTIAL" else "⚡ ESSENZIELL") else (if (strings.isEnglish) "⚪ OPTIONAL" else "⚪ OPTIONAL"),
                         style = PipboyTypography.labelSmall,
                         color = if (quest.isEssentialForLowEnergy) pipboyColors.background else pipboyColors.primary,
                         fontWeight = FontWeight.Bold
@@ -372,11 +652,10 @@ fun QuestCardItem(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
             // Title & Description & Schedule
             Column(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = quest.title,
@@ -387,7 +666,6 @@ fun QuestCardItem(
                 )
 
                 if (quest.description.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = quest.description,
                         style = PipboyTypography.bodyMedium,
@@ -395,21 +673,20 @@ fun QuestCardItem(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
-
                 val isDaily = quest.targetDays.size == 7
                 val scheduleText = if (isDaily) {
-                    if (strings.isEnglish) "📅 DAILY" else "📅 Täglich"
+                    if (strings.isEnglish) "📅 DAILY" else "📅 TÄGLICH"
                 } else {
-                    "📅 ${quest.targetDaysText} | 🔄 ${quest.intervalText}"
+                    "📅 ${quest.getTargetDaysText(strings.isEnglish)} | 🔄 ${quest.getIntervalText(strings.isEnglish)}"
                 }
 
                 val essentialBadge = if (quest.isEssentialForLowEnergy) " | ⚡" else ""
+                val runningTimerText = if (strings.isEnglish) "⏱️ TIMER ACTIVE: $formattedTime$essentialBadge" else "⏱️ TIMER AKTIV: $formattedTime$essentialBadge"
                 Text(
                     text = if (quest.isCompleted) {
                         "$scheduleText$essentialBadge | 💔 -${quest.lastLpDamage} LP"
                     } else if (quest.isRunning) {
-                        "⏱️ TIMER AKTIV: $formattedTime$essentialBadge"
+                        runningTimerText
                     } else {
                         "$scheduleText$essentialBadge | ⏱️ ${quest.durationMinutes} MIN"
                     },
@@ -419,9 +696,8 @@ fun QuestCardItem(
                 )
             }
 
-            // Prominent Micro-Steps / Teilschritte Section (Always visible & spacious if present)
+            // Prominent Micro-Steps / Teilschritte Section
             if (quest.microSteps.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -429,7 +705,7 @@ fun QuestCardItem(
                         .border(1.dp, pipboyColors.primary.copy(alpha = 0.6f))
                         .padding(10.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val doneCount = quest.microSteps.count { it.isCompleted }
                         Text(
                             text = if (strings.isEnglish) "> SUB-STEPS ($doneCount/${quest.microSteps.size}):" else "> TEILSCHRITTE ($doneCount/${quest.microSteps.size}):",
@@ -445,7 +721,7 @@ fun QuestCardItem(
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(pipboyColors.surface.copy(alpha = 0.5f))
                                     .clickable { onToggleMicroStepCompleted(step) }
-                                    .padding(vertical = 6.dp, horizontal = 8.dp),
+                                    .padding(vertical = 8.dp, horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -475,76 +751,293 @@ fun QuestCardItem(
                                 )
                             }
                         }
+
+                        if (!quest.isCompleted) {
+                            PipboyButton(
+                                text = strings.startRoutine,
+                                onClick = onStartRoutine,
+                                isSecondary = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Spacious, Bold Action Row (Delete on left, prominent buttons on right/weight)
-            Row(
+            // Spacious, Un-cramped Action Area (Primary button full width, secondary buttons in clean row below)
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Delete button
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(pipboyColors.dark)
-                        .border(1.dp, pipboyColors.textDim)
-                        .clickable { onDeleteQuest() }
-                        .padding(horizontal = 10.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = strings.delete,
-                        style = PipboyTypography.labelSmall,
-                        color = pipboyColors.textDim,
-                        fontWeight = FontWeight.Bold
+                if (quest.isCompleted) {
+                    PipboyButton(
+                        text = strings.completed,
+                        onClick = onUncompleteClick,
+                        isSecondary = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else if (quest.isRunning) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PipboyButton(
+                            text = "⏸️ ${strings.pause}",
+                            onClick = onPauseTimer,
+                            isSecondary = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        PipboyButton(
+                            text = "⏱️ $formattedTime | STOPP",
+                            onClick = onStopTimer,
+                            modifier = Modifier.weight(1.3f)
+                        )
+                    }
+                } else {
+                    val startText = if (quest.elapsedSeconds > 0) {
+                        "▶️ ${strings.resume} (${quest.elapsedSeconds / 60}m)"
+                    } else {
+                        "▶️ ${strings.startTimer} (${quest.durationMinutes}m)"
+                    }
+                    PipboyButton(
+                        text = startText,
+                        onClick = onStartTimer,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                // Action buttons taking remaining space
-                Box(
-                    modifier = Modifier.weight(1f)
+                // Secondary management buttons (Delete & Sanft verschieben) side-by-side with generous padding
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (quest.isCompleted) {
-                        PipboyButton(
-                            text = strings.completed,
-                            onClick = onUncompleteClick,
-                            isSecondary = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else if (quest.isRunning) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            PipboyButton(
-                                text = "⏸️ ${strings.pause}",
-                                onClick = onPauseTimer,
-                                isSecondary = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            PipboyButton(
-                                text = "⏱️ $formattedTime | STOPP",
-                                onClick = onStopTimer,
-                                modifier = Modifier.weight(1.3f)
-                            )
-                        }
-                    } else {
-                        val startText = if (quest.elapsedSeconds > 0) {
-                            "▶️ ${strings.resume} (${quest.elapsedSeconds / 60}m)"
-                        } else {
-                            "▶️ ${strings.startTimer} (${quest.durationMinutes}m)"
-                        }
-                        PipboyButton(
-                            text = startText,
-                            onClick = onStartTimer,
-                            modifier = Modifier.fillMaxWidth()
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(pipboyColors.dark)
+                            .border(1.dp, pipboyColors.textDim)
+                            .clickable { onDeleteQuest() }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = strings.delete,
+                            style = PipboyTypography.labelSmall,
+                            color = pipboyColors.textDim,
+                            fontWeight = FontWeight.Bold
                         )
                     }
+
+                    if (!quest.isCompleted && !quest.isRunning) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1.5f)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(pipboyColors.dark)
+                                .border(1.dp, pipboyColors.secondary)
+                                .clickable { onRescheduleGently() }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = strings.rescheduleGently,
+                                style = PipboyTypography.labelSmall,
+                                color = pipboyColors.secondary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Fullscreen / Modal Routine Focus Mode for Micro-Steps
+ */
+@Composable
+fun RoutineFocusModal(
+    quest: Quest,
+    strings: PipboyStrings,
+    onDismiss: () -> Unit,
+    onStepCompleted: (MicroStep) -> Unit,
+    onCompleteRoutine: () -> Unit
+) {
+    val pipboyColors = LocalPipboyColors.current
+    var currentStepIndex by remember { mutableIntStateOf(0) }
+
+    val minutes = quest.elapsedSeconds / 60
+    val seconds = quest.elapsedSeconds % 60
+    val formattedTime = String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
+
+    val microSteps = quest.microSteps
+    val currentStep = microSteps.getOrNull(currentStepIndex)
+
+    Dialog(onDismissRequest = onDismiss) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(pipboyColors.background)
+                .border(2.dp, pipboyColors.primary)
+                .padding(16.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Top Header Bar
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.routineTitle,
+                            style = PipboyTypography.labelSmall,
+                            color = pipboyColors.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        PipboyButton(
+                            text = "X",
+                            onClick = onDismiss,
+                            isSecondary = true
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = quest.title,
+                        style = PipboyTypography.titleMedium,
+                        color = pipboyColors.primary,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Progress Bar & Timer
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${strings.stepProgress} ${currentStepIndex + 1} / ${microSteps.size.coerceAtLeast(1)}",
+                            style = PipboyTypography.labelMedium,
+                            color = pipboyColors.secondary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "⏱️ $formattedTime",
+                            style = PipboyTypography.labelMedium,
+                            color = pipboyColors.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    PipboyProgressBar(
+                        progress = (currentStepIndex + 1).toFloat() / microSteps.size.coerceAtLeast(1).toFloat(),
+                        label = "ROUTINE PROGRESS"
+                    )
+                }
+
+                // Center Large Current Micro-Step Display
+                if (currentStep != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(vertical = 16.dp)
+                            .background(pipboyColors.dark)
+                            .border(2.dp, pipboyColors.primary)
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "> ${strings.stepProgress} ${currentStepIndex + 1}:",
+                                style = PipboyTypography.labelSmall,
+                                color = pipboyColors.secondary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(
+                                text = currentStep.text,
+                                style = PipboyTypography.titleLarge,
+                                color = pipboyColors.primary,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = strings.routineFinished,
+                            style = PipboyTypography.titleLarge,
+                            color = pipboyColors.primary,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                // Bottom Action Row (Accessible large touch targets)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    PipboyButton(
+                        text = strings.stepSkip,
+                        onClick = {
+                            if (currentStepIndex < microSteps.size - 1) {
+                                currentStepIndex++
+                            } else {
+                                onCompleteRoutine()
+                            }
+                        },
+                        isSecondary = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                    )
+
+                    PipboyButton(
+                        text = strings.stepDone,
+                        onClick = {
+                            if (currentStep != null) {
+                                onStepCompleted(currentStep)
+                            }
+                            if (currentStepIndex < microSteps.size - 1) {
+                                currentStepIndex++
+                            } else {
+                                onCompleteRoutine()
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .fillMaxSize()
+                    )
                 }
             }
         }
@@ -597,7 +1090,9 @@ fun EffortRatingDialog(
                 .border(2.dp, pipboyColors.primary)
                 .padding(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 Text(
                     text = strings.rateEffortTitle,
                     style = PipboyTypography.titleMedium,
@@ -625,7 +1120,7 @@ fun EffortRatingDialog(
                                 .background(if (isSelected) pipboyColors.primary else pipboyColors.surface)
                                 .border(1.dp, pipboyColors.primary)
                                 .clickable { effortRating = rating }
-                                .padding(vertical = 8.dp),
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -643,17 +1138,18 @@ fun EffortRatingDialog(
                         .fillMaxWidth()
                         .background(pipboyColors.dark)
                         .border(1.dp, pipboyColors.primary)
-                        .padding(8.dp)
+                        .padding(10.dp)
                 ) {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "${strings.calculatedLpDamage}: -${calculatedLpDamage} LP",
                             style = PipboyTypography.labelMedium,
                             color = pipboyColors.primary,
                             fontWeight = FontWeight.Bold
                         )
+                        val speedBonusText = if (speedMultiplier > 1.0f) (if (strings.isEnglish) "(SPEED BONUS! 🔥)" else "(TEMPO-BONUS! 🔥)") else ""
                         Text(
-                            text = "${strings.rewardEarned}: +$earnedCaps ${strings.capsUnit} & +$earnedXp ${strings.lvlLabel} ${if (speedMultiplier > 1.0f) "(SPEED BONUS! 🔥)" else ""}",
+                            text = "${strings.rewardEarned}: +$earnedCaps ${strings.capsUnit} & +$earnedXp ${strings.lvlLabel} $speedBonusText",
                             style = PipboyTypography.labelSmall,
                             color = pipboyColors.secondary,
                             fontWeight = FontWeight.Bold
@@ -681,6 +1177,9 @@ fun EffortRatingDialog(
     }
 }
 
+/**
+ * Dialog for adding a new quest with Pip-Boy styling
+ */
 @Composable
 fun AddQuestDialog(
     strings: PipboyStrings,
@@ -692,12 +1191,11 @@ fun AddQuestDialog(
     var description by remember { mutableStateOf("") }
     var durationText by remember { mutableStateOf("15") }
     var category by remember { mutableStateOf(QuestCategory.HOUSEHOLD) }
-
-    var selectedDays by remember { mutableStateOf(setOf(PlannerDay.MONTAG)) }
+    var timeSlot by remember { mutableStateOf(QuestTimeSlot.ANYTIME) }
+    var socialMultiplierSlider by remember { mutableFloatStateOf(0.4f) }
+    var selectedDays by remember { mutableStateOf(PlannerDay.entries.toSet()) }
     var weekInterval by remember { mutableIntStateOf(1) }
     var isEssential by remember { mutableStateOf(true) }
-
-    var socialMultiplierSlider by remember { mutableFloatStateOf(0.4f) }
     var microStep1 by remember { mutableStateOf("") }
     var microStep2 by remember { mutableStateOf("") }
 
@@ -709,7 +1207,9 @@ fun AddQuestDialog(
                 .border(2.dp, pipboyColors.primary)
                 .padding(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
                     text = strings.addNewQuestTitle,
                     style = PipboyTypography.titleMedium,
@@ -722,6 +1222,7 @@ fun AddQuestDialog(
                     onValueChange = { title = it },
                     label = { Text(strings.titleLabel, style = PipboyTypography.labelSmall) },
                     modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = pipboyColors.primary,
                         unfocusedBorderColor = pipboyColors.dark,
@@ -735,6 +1236,7 @@ fun AddQuestDialog(
                     onValueChange = { description = it },
                     label = { Text(strings.descLabel, style = PipboyTypography.labelSmall) },
                     modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = pipboyColors.primary,
                         unfocusedBorderColor = pipboyColors.dark,
@@ -765,7 +1267,7 @@ fun AddQuestDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterChip(
                         text = strings.household,
@@ -784,12 +1286,46 @@ fun AddQuestDialog(
                     )
                 }
 
+                Text(
+                    text = strings.timeSlotLabel,
+                    style = PipboyTypography.labelSmall,
+                    color = pipboyColors.secondary,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        text = strings.morningSlot,
+                        isSelected = timeSlot == QuestTimeSlot.MORNING,
+                        onClick = { timeSlot = QuestTimeSlot.MORNING }
+                    )
+                    FilterChip(
+                        text = strings.afternoonSlot,
+                        isSelected = timeSlot == QuestTimeSlot.AFTERNOON,
+                        onClick = { timeSlot = QuestTimeSlot.AFTERNOON }
+                    )
+                    FilterChip(
+                        text = strings.eveningSlot,
+                        isSelected = timeSlot == QuestTimeSlot.EVENING,
+                        onClick = { timeSlot = QuestTimeSlot.EVENING }
+                    )
+                    FilterChip(
+                        text = strings.anytimeSlot,
+                        isSelected = timeSlot == QuestTimeSlot.ANYTIME,
+                        onClick = { timeSlot = QuestTimeSlot.ANYTIME }
+                    )
+                }
+
                 if (category == QuestCategory.SOCIAL) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(pipboyColors.dark)
-                            .padding(8.dp)
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = "${strings.socialFactor}: x${String.format(Locale.getDefault(), "%.2f", socialMultiplierSlider)}",
@@ -820,7 +1356,7 @@ fun AddQuestDialog(
                 // Quick frequency toggle: Daily vs Specific Days
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterChip(
                         text = strings.daily,
@@ -870,7 +1406,7 @@ fun AddQuestDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterChip(
                         text = strings.everyWeek,
@@ -919,6 +1455,7 @@ fun AddQuestDialog(
                     onValueChange = { microStep1 = it },
                     label = { Text(strings.step1, style = PipboyTypography.labelSmall) },
                     modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = pipboyColors.primary,
                         unfocusedBorderColor = pipboyColors.dark,
@@ -932,6 +1469,7 @@ fun AddQuestDialog(
                     onValueChange = { microStep2 = it },
                     label = { Text(strings.step2, style = PipboyTypography.labelSmall) },
                     modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = pipboyColors.primary,
                         unfocusedBorderColor = pipboyColors.dark,
@@ -956,25 +1494,26 @@ fun AddQuestDialog(
                         onClick = {
                             if (title.isNotBlank()) {
                                 val duration = durationText.toIntOrNull() ?: 15
-                                val steps = mutableListOf<MicroStep>()
-                                if (microStep1.isNotBlank()) steps.add(MicroStep(text = microStep1))
-                                if (microStep2.isNotBlank()) steps.add(MicroStep(text = microStep2))
+                                val mSteps = mutableListOf<MicroStep>()
+                                if (microStep1.isNotBlank()) mSteps.add(MicroStep(text = microStep1.trim()))
+                                if (microStep2.isNotBlank()) mSteps.add(MicroStep(text = microStep2.trim()))
 
-                                val newQuest = Quest(
-                                    title = title.trim(),
-                                    description = description.trim(),
-                                    category = category,
-                                    targetDays = selectedDays,
-                                    weekInterval = weekInterval,
-                                    durationMinutes = duration,
-                                    socialMultiplier = socialMultiplierSlider,
-                                    isEssentialForLowEnergy = isEssential,
-                                    microSteps = steps
+                                onSave(
+                                    Quest(
+                                        title = title.trim(),
+                                        description = description.trim(),
+                                        durationMinutes = duration,
+                                        category = category,
+                                        timeSlot = timeSlot,
+                                        socialMultiplier = socialMultiplierSlider,
+                                        targetDays = selectedDays,
+                                        weekInterval = weekInterval,
+                                        isEssentialForLowEnergy = isEssential,
+                                        microSteps = mSteps
+                                    )
                                 )
-                                onSave(newQuest)
                             }
-                        },
-                        enabled = title.isNotBlank()
+                        }
                     )
                 }
             }

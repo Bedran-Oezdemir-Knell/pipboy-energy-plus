@@ -1,9 +1,29 @@
 package com.example.pipboyenergy
 
 import com.example.pipboyenergy.data.model.PlannerDay
+import com.example.pipboyenergy.data.model.AttributeXp
+import com.example.pipboyenergy.data.model.PerkCondition
+import com.example.pipboyenergy.data.model.PipboyStrings
+import com.example.pipboyenergy.data.model.PipboyTab
+import com.example.pipboyenergy.data.model.PIPBOY_PERK_CATALOG
+import com.example.pipboyenergy.data.model.RANDOM_QUEST_POOL
 import com.example.pipboyenergy.data.model.Quest
 import com.example.pipboyenergy.data.model.QuestCategory
 import com.example.pipboyenergy.data.model.SelfCareReward
+import com.example.pipboyenergy.data.model.SpecialAttribute
+import com.example.pipboyenergy.data.model.buildPerkList
+import com.example.pipboyenergy.data.model.chooseRandomQuest
+import com.example.pipboyenergy.data.model.createPaidRandomQuestRoll
+import com.example.pipboyenergy.data.model.endRegenerationBonus
+import com.example.pipboyenergy.data.model.questAttributeXpAward
+import com.example.pipboyenergy.data.model.reactorXpBonus
+import com.example.pipboyenergy.data.model.refundQuestAttributeXp
+import com.example.pipboyenergy.data.model.questsAvailableForRandomPick
+import com.example.pipboyenergy.data.model.randomQuestTemplates
+import com.example.pipboyenergy.data.model.specialAttribute
+import com.example.pipboyenergy.data.model.tutorialTabForStep
+import com.example.pipboyenergy.ui.viewmodel.PipboyUiState
+import com.example.pipboyenergy.ui.viewmodel.startTutorial
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -60,5 +80,212 @@ class PipboyLogicTest {
         assertEquals("Daily", dailyQuest.getTargetDaysText(isEnglish = true))
         assertEquals("Täglich", dailyQuest.getTargetDaysText(isEnglish = false))
         assertEquals("MON", monQuest.getTargetDaysText(isEnglish = false))
+    }
+
+    @Test
+    fun testHpClamping() {
+        val maxHp = 100
+        val hpOver = 150
+        val hpUnder = -10
+
+        val clampedOver = hpOver.coerceIn(0, maxHp)
+        val clampedUnder = hpUnder.coerceIn(0, maxHp)
+
+        assertEquals(100, clampedOver)
+        assertEquals(0, clampedUnder)
+    }
+
+    @Test
+    fun testClaimRewardCapsDeduction() {
+        var currentCaps = 100
+        val rewardCost = 25
+        val canClaim = currentCaps >= rewardCost
+        if (canClaim) {
+            currentCaps -= rewardCost
+        }
+        assertTrue(canClaim)
+        assertEquals(75, currentCaps)
+    }
+
+    @Test
+    fun testStopAlarmRemovesOnlyExpiredRewards() {
+        val rewards = listOf(
+            SelfCareReward(title = "Expired", isClaimed = true, remainingSeconds = 0L),
+            SelfCareReward(title = "Running", isClaimed = true, remainingSeconds = 30L),
+            SelfCareReward(title = "Unclaimed", isClaimed = false, remainingSeconds = 0L)
+        )
+
+        val updatedRewards = rewards.filterNot { r ->
+            r.isClaimed && r.remainingSeconds <= 0L
+        }
+
+        assertEquals(2, updatedRewards.size)
+        assertTrue(updatedRewards.any { it.title == "Running" })
+        assertTrue(updatedRewards.any { it.title == "Unclaimed" })
+        assertFalse(updatedRewards.any { it.title == "Expired" })
+    }
+
+    @Test
+    fun attributeXpLevelsAndProgressAreIndependent() {
+        val xp = AttributeXp()
+            .add(SpecialAttribute.STR, 105)
+            .add(SpecialAttribute.END, 35)
+
+        assertEquals(2, xp.levelFor(SpecialAttribute.STR))
+        assertEquals(0.05f, xp.progressFor(SpecialAttribute.STR), 0.0001f)
+        assertEquals(1, xp.levelFor(SpecialAttribute.END))
+        assertEquals(0.35f, xp.progressFor(SpecialAttribute.END), 0.0001f)
+        assertEquals(SpecialAttribute.CHA, QuestCategory.SOCIAL.specialAttribute())
+    }
+
+    @Test
+    fun questAttributeXpAwardIsReversedWhenQuestIsUncompleted() {
+        val initial = AttributeXp(str = 12)
+        val awardedXp = questAttributeXpAward(38)
+        val completed = initial.add(SpecialAttribute.STR, awardedXp)
+        val quest = Quest(
+            title = "Quest",
+            category = QuestCategory.HOUSEHOLD,
+            lastAttributeXp = awardedXp
+        )
+
+        assertEquals(25, awardedXp)
+        assertEquals(37, completed.str)
+        assertEquals(initial, refundQuestAttributeXp(completed, quest))
+        assertEquals(0, refundQuestAttributeXp(AttributeXp(str = 4), quest).str)
+    }
+
+    @Test
+    fun attributeLevelsCapAtTenAndProvideSoftBonuses() {
+        val xp = AttributeXp(int = 1_500, end = 200)
+
+        assertEquals(10, xp.levelFor(SpecialAttribute.INT))
+        assertEquals(18, xp.reactorXpBonus())
+        assertEquals(2, xp.endRegenerationBonus())
+    }
+
+    @Test
+    fun randomQuestCandidatesRespectTodayLowEnergyAndCurrentTimers() {
+        val quests = listOf(
+            Quest(id = "essential", title = "Essential", targetDays = setOf(PlannerDay.MONTAG)),
+            Quest(
+                id = "optional",
+                title = "Optional",
+                targetDays = setOf(PlannerDay.MONTAG),
+                isEssentialForLowEnergy = false
+            ),
+            Quest(id = "other-day", title = "Other day", targetDays = setOf(PlannerDay.FREITAG)),
+            Quest(id = "done", title = "Done", targetDays = setOf(PlannerDay.MONTAG), isCompleted = true),
+            Quest(id = "running", title = "Running", targetDays = setOf(PlannerDay.MONTAG), isRunning = true),
+            Quest(id = "paused", title = "Paused", targetDays = setOf(PlannerDay.MONTAG), isPausedToday = true)
+        )
+
+        assertEquals(
+            listOf("essential", "optional"),
+            questsAvailableForRandomPick(quests, PlannerDay.MONTAG, lowEnergyMode = false).map { it.id }
+        )
+        assertEquals(
+            listOf("essential"),
+            questsAvailableForRandomPick(quests, PlannerDay.MONTAG, lowEnergyMode = true).map { it.id }
+        )
+        assertEquals(
+            "optional",
+            chooseRandomQuest(
+                quests = quests,
+                today = PlannerDay.MONTAG,
+                lowEnergyMode = false,
+                excludedQuestId = "essential",
+                random = kotlin.random.Random(1)
+            )?.id
+        )
+    }
+
+    @Test
+    fun fixedPerksReflectPersistedUnlockIds() {
+        val unlocked = buildPerkList(setOf("first_quest"))
+
+        assertEquals(PIPBOY_PERK_CATALOG.size, unlocked.size)
+        assertTrue(unlocked.first { it.id == "first_quest" }.isUnlocked)
+        assertFalse(unlocked.first { it.id == "first_reward" }.isUnlocked)
+        assertEquals(PerkCondition.QUEST_COMPLETED, unlocked.first().condition)
+    }
+
+    @Test
+    fun randomQuestPoolContainsTwentyBilingualTemplatesPerCategory() {
+        assertEquals(60, RANDOM_QUEST_POOL.size)
+        QuestCategory.entries.forEach { category ->
+            val templates = randomQuestTemplates(category)
+            assertEquals(20, templates.size)
+            assertTrue(templates.all { it.durationMinutes in 5..15 })
+            assertTrue(templates.all { it.titleDe.isNotBlank() && it.titleEn.isNotBlank() })
+        }
+    }
+
+    @Test
+    fun paidRandomQuestRollChecksCapsAndBuildsTodayQuest() {
+        val today = PlannerDay.FREITAG
+        assertEquals(
+            null,
+            createPaidRandomQuestRoll(
+                caps = 4,
+                cost = 5,
+                category = QuestCategory.WORK,
+                isEnglish = true,
+                today = today,
+                random = kotlin.random.Random(1)
+            )
+        )
+
+        val roll = createPaidRandomQuestRoll(
+            caps = 20,
+            cost = 5,
+            category = QuestCategory.WORK,
+            isEnglish = true,
+            today = today,
+            random = kotlin.random.Random(1)
+        ) ?: error("Expected an available work quest.")
+
+        assertEquals(15, roll.remainingCaps)
+        assertEquals(QuestCategory.WORK, roll.quest.category)
+        assertEquals(setOf(today), roll.quest.targetDays)
+        assertEquals(roll.quest.durationMinutes * 2, roll.quest.xpReward)
+        assertEquals(roll.quest.durationMinutes, roll.quest.capsReward)
+    }
+
+    @Test
+    fun tutorialStepsNavigateToTheirCorrespondingTabs() {
+        assertEquals(PipboyTab.STAT, tutorialTabForStep(0))
+        assertEquals(PipboyTab.STAT, tutorialTabForStep(1))
+        assertEquals(PipboyTab.STAT, tutorialTabForStep(2))
+        assertEquals(PipboyTab.STAT, tutorialTabForStep(3))
+        assertEquals(PipboyTab.QUESTS, tutorialTabForStep(4))
+        assertEquals(PipboyTab.DATA, tutorialTabForStep(5))
+        assertEquals(PipboyTab.ITEMS, tutorialTabForStep(6))
+        assertEquals(PipboyTab.SETTINGS, tutorialTabForStep(7))
+    }
+
+    @Test
+    fun tutorialExplanationsFollowThePagerTabOrder() {
+        val german = PipboyStrings(isEnglish = false)
+        val english = PipboyStrings(isEnglish = true)
+
+        assertTrue(german.tutorialBody(2).contains("REAKTOR-MODUS"))
+        assertTrue(german.tutorialBody(3).contains("S.P.E.C.I.A.L."))
+        assertTrue(german.tutorialBody(4).contains("QUESTS"))
+        assertTrue(english.tutorialBody(2).contains("REACTOR MODE"))
+        assertTrue(english.tutorialBody(3).contains("S.P.E.C.I.A.L."))
+        assertTrue(english.tutorialBody(4).contains("QUESTS"))
+    }
+
+    @Test
+    fun manualTutorialStartIgnoresPersistedCompletionAndResetsStep() {
+        val started = PipboyUiState(
+            showTutorial = false,
+            tutorialStep = 7,
+            hasCompletedTutorial = true
+        ).startTutorial()
+
+        assertTrue(started.showTutorial)
+        assertEquals(0, started.tutorialStep)
     }
 }

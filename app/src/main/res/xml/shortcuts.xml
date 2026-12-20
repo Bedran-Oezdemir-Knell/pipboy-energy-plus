@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_quests"
+        android:enabled="true"
+        android:icon="@drawable/startbild"
+        android:shortcutShortLabel="@string/shortcut_quests_short"
+        android:shortcutLongLabel="@string/shortcut_quests_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.pipboyenergy"
+            android:targetClass="com.example.pipboyenergy.MainActivity">
+            <extra android:name="shortcut_tab" android:value="QUESTS" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_items"
+        android:enabled="true"
+        android:icon="@drawable/startbild"
+        android:shortcutShortLabel="@string/shortcut_items_short"
+        android:shortcutLongLabel="@string/shortcut_items_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.pipboyenergy"
+            android:targetClass="com.example.pipboyenergy.MainActivity">
+            <extra android:name="shortcut_tab" android:value="ITEMS" />
+        </intent>
+    </shortcut>
+</shortcuts>

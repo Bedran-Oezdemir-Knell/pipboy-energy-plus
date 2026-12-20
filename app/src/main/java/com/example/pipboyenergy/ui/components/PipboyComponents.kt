@@ -212,18 +212,15 @@ fun PipboyTopHeader(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(4.dp))
-                    .background(if (lowEnergyMode) pipboyColors.warning.copy(alpha = 0.25f) else pipboyColors.dark)
-                    .border(
-                        width = 1.5.dp,
-                        color = if (lowEnergyMode) pipboyColors.warning else pipboyColors.primary
-                    )
+                    .background(if (lowEnergyMode) pipboyColors.primary.copy(alpha = 0.25f) else pipboyColors.dark)
+                    .border(width = 1.5.dp, color = pipboyColors.primary)
                     .clickable { onToggleLowEnergy() }
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = if (lowEnergyMode) strings.lowEnergyOn else strings.lowEnergyOff,
                     style = PipboyTypography.labelSmall,
-                    color = if (lowEnergyMode) pipboyColors.warning else pipboyColors.primary,
+                    color = pipboyColors.primary,
                     fontWeight = FontWeight.Bold
                 )
             }

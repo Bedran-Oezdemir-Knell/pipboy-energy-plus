@@ -47,6 +47,7 @@ data class PipboyUiState(
     val isEnglish: Boolean = false,
     val selectedCountry: String = "DE",
     val isAlarmActive: Boolean = false,
+    val isAlarmTestMode: Boolean = false,
     val isDailyCheckinNeeded: Boolean = false,
     val showWhatsNew: Boolean = false,
     val showTutorial: Boolean = false,
@@ -424,8 +425,8 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(selectedCountry = country, isEnglish = autoEnglish) }
     }
 
-    fun triggerAlarm() {
-        _uiState.update { it.copy(isAlarmActive = true) }
+    fun triggerAlarmTest() {
+        _uiState.update { it.copy(isAlarmActive = true, isAlarmTestMode = true) }
     }
 
     /**
@@ -440,9 +441,26 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 isAlarmActive = false,
+                isAlarmTestMode = false,
                 rewards = updatedRewards
             )
         }
+    }
+
+    fun spendCaps(cost: Int): Boolean {
+        val currentCaps = _uiState.value.caps
+        if (cost <= 0 || currentCaps < cost) return false
+        val updatedCaps = currentCaps - cost
+        repository.caps = updatedCaps
+        _uiState.update { it.copy(caps = updatedCaps) }
+        return true
+    }
+
+    fun solveAlarmHack() {
+        val updatedCaps = _uiState.value.caps + 10
+        repository.caps = updatedCaps
+        stopAlarm()
+        _uiState.update { it.copy(caps = updatedCaps) }
     }
 
     fun exportBackupJson(): String = repository.exportToJson()

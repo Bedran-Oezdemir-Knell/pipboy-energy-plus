@@ -20,13 +20,18 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +43,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -352,7 +359,6 @@ class MainActivity : FragmentActivity() {
                                                     onClaimReward = { viewModel.claimReward(it) },
                                                     onAddReward = { viewModel.addReward(it) },
                                                     onDeleteReward = { viewModel.deleteReward(it) },
-                                                    onTriggerAlarm = { viewModel.triggerAlarm() },
                                                     onTickRewardTimers = { viewModel.tickRewardTimers() },
                                                     onHealHp = { viewModel.healHp(it) },
                                                     tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
@@ -385,7 +391,11 @@ class MainActivity : FragmentActivity() {
                                 if (uiState.isAlarmActive) {
                                     TerminalHackingDialog(
                                         isEnglish = uiState.isEnglish,
-                                        onSolveMinigame = { viewModel.stopAlarm() }
+                                        isTestMode = uiState.isAlarmTestMode,
+                                        availableCaps = uiState.caps,
+                                        onSpendCaps = { cost -> viewModel.spendCaps(cost) },
+                                        onSolveMinigame = { viewModel.solveAlarmHack() },
+                                        onClose = { viewModel.stopAlarm() }
                                     )
                                 }
 
@@ -443,14 +453,25 @@ class MainActivity : FragmentActivity() {
                                 .zIndex(40f)
                         ) {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                PipboyButton(
-                                    text = strings.settingsBack,
-                                    onClick = { showSettings = false },
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(8.dp),
-                                    isSecondary = true
-                                )
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    IconButton(
+                                        onClick = { showSettings = false },
+                                        modifier = Modifier.semantics {
+                                            contentDescription = if (uiState.isEnglish) "Close settings" else "Einstellungen schließen"
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = if (uiState.isEnglish) "Close settings" else "Einstellungen schließen",
+                                            tint = colors.primary
+                                        )
+                                    }
+                                }
                                 SettingsScreen(
                                     currentThemeStyle = uiState.themeStyle,
                                     isEnglish = uiState.isEnglish,
@@ -476,6 +497,11 @@ class MainActivity : FragmentActivity() {
                                     onImportBackup = { viewModel.importBackupJson(it) },
                                     onLogout = { viewModel.logout() },
                                     onClearData = { viewModel.clearAllData() },
+                                    onClose = { showSettings = false },
+                                    onTestMinigame = {
+                                        showSettings = false
+                                        viewModel.triggerAlarmTest()
+                                    },
                                     onStartTutorial = {
                                         showSettings = false
                                         viewModel.startTutorial()

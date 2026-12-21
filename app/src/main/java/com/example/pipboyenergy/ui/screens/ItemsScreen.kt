@@ -61,7 +61,6 @@ fun ItemsScreen(
     onClaimReward: (SelfCareReward) -> Unit,
     onAddReward: (SelfCareReward) -> Unit,
     onDeleteReward: (String) -> Unit,
-    onTriggerAlarm: () -> Unit,
     onTickRewardTimers: () -> Unit,
     onHealHp: (Int) -> Unit,
     tutorialStep: Int? = null
@@ -334,15 +333,6 @@ fun ItemsScreen(
                                 text = strings.capsShopDesc,
                                 style = PipboyTypography.bodyMedium,
                                 color = pipboyColors.primary
-                            )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            PipboyButton(
-                                text = if (isEnglish) "🚨 TEST ATOMIC SIREN & HACKING MINIGAME" else "🚨 TEST SIRENE & HACKING MINIGAME",
-                                onClick = onTriggerAlarm,
-                                modifier = Modifier.fillMaxWidth(),
-                                isWarning = true
                             )
                         }
                     }

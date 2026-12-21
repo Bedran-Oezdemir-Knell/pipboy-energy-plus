@@ -278,6 +278,29 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val pauseOrCancel: String get() = if (isEnglish) "PAUSE / ABORT (NO PENALTY)" else "PAUSE / ABBRUCH (OHNE STRAFE)"
     val focusCompleted: String get() = if (isEnglish) "REACTOR FOCUS COMPLETED! +10 XP & +5 CAPS" else "REAKTOR-FOKUS BEENDET! +10 XP & +5 KRONKORKEN"
 
+    val hackingCancel: String get() = if (isEnglish) "CANCEL / CLOSE" else "ABBRECHEN / SCHLIESSEN"
+    val hackingHowTo: String get() = if (isEnglish)
+        "Tap the 3 matching target words in the shown order. Complete the sequence to win; a wrong word resets it. You can close at any time."
+    else
+        "Tippe die 3 passenden Ziel-Wörter in der angezeigten Reihenfolge an. Mit der vollständigen Folge gewinnst du; ein falsches Wort setzt sie zurück. Du kannst jederzeit schließen."
+    val hackingTimeSlow: String get() = if (isEnglish) "TIME SLOW" else "ZEITLUPE"
+    val hackingScanShield: String get() = if (isEnglish) "SCANLINE SHIELD" else "SCANLINE-SCHILD"
+    val hackingAutoHelp: String get() = if (isEnglish) "AUTO HELP" else "AUTO-HILFE"
+    val hackingTimeSlowLegend: String get() = if (isEnglish) "Slows the countdown and grants more wrong attempts." else "Verlangsamt den Countdown und erlaubt mehr Fehlversuche."
+    val hackingScanShieldLegend: String get() = if (isEnglish) "Removes symbol noise around the terminal words." else "Blendet das Symbolrauschen um die Terminal-Wörter aus."
+    val hackingAutoHelpLegend: String get() = if (isEnglish) "Highlights the word currently needed in the target sequence." else "Hebt das aktuell gesuchte Wort aus der Ziel-Folge hervor."
+    val hackingLegendTitle: String get() = if (isEnglish) "HACK LEGEND" else "HACK-LEGENDE"
+    val hackingActive: String get() = if (isEnglish) "ACTIVE" else "AKTIV"
+    val hackingCost: String get() = if (isEnglish) "Each assist costs 5 Caps." else "Jede Hilfe kostet 5 Kronkorken."
+    val hackingTestFree: String get() = if (isEnglish) "TEST MODE: FREE" else "TESTMODUS: GRATIS"
+    val terminalHackTesterTitle: String get() = if (isEnglish) "TERMINAL HACK TESTER" else "TERMINAL-HACK-TESTER"
+    val terminalHackTesterBadge: String get() = if (isEnglish) "FREE" else "GRATIS"
+    val terminalHackTesterDescription: String get() = if (isEnglish)
+        "Test the reward timer minigame for free. In normal play, each assist costs 5 Caps."
+    else
+        "Teste das Belohnungstimer-Minigame kostenlos. Im normalen Spiel kostet jede Hilfe 5 Kronkorken."
+    val terminalHackTesterButton: String get() = if (isEnglish) "TEST TERMINAL HACK" else "TERMINAL-HACK TESTEN"
+
     // Reactor Mode Manual
     val reactorManualTitle: String get() = if (isEnglish) "REACTOR MODE: MANUAL" else "REAKTOR-MODUS: ANLEITUNG"
     val reactorManualContent: String

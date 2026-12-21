@@ -320,6 +320,7 @@ private fun PipboyHeaderBarRow(
             style = PipboyTypography.labelSmall,
             color = color,
             fontWeight = FontWeight.Bold,
+            modifier = Modifier.width(58.dp),
             maxLines = 1,
             softWrap = false
         )
@@ -351,6 +352,7 @@ private fun PipboyHeaderBarRow(
             color = pipboyColors.secondary,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
+            modifier = Modifier.width(88.dp),
             maxLines = 1,
             softWrap = false
         )

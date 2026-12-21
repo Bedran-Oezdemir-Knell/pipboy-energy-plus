@@ -37,6 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.pipboyenergy.data.model.PipboyStrings
@@ -75,6 +77,8 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     onClearData: () -> Unit,
     onStartTutorial: () -> Unit,
+    onTestMinigame: () -> Unit,
+    onClose: () -> Unit,
     tutorialStep: Int? = null
 ) {
     val pipboyColors = LocalPipboyColors.current
@@ -147,6 +151,24 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             isSecondary = true
         )
+
+        PipboyCard(
+            title = strings.terminalHackTesterTitle,
+            badgeText = strings.terminalHackTesterBadge
+        ) {
+            Text(
+                text = strings.terminalHackTesterDescription,
+                style = PipboyTypography.bodyMedium,
+                color = pipboyColors.primary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            PipboyButton(
+                text = strings.terminalHackTesterButton,
+                onClick = onTestMinigame,
+                modifier = Modifier.fillMaxWidth(),
+                isSecondary = true
+            )
+        }
 
         PipboyCard(
             title = strings.logLockTitle,
@@ -534,6 +556,19 @@ fun SettingsScreen(
             onClick = onClearData,
             modifier = Modifier.fillMaxWidth(),
             isWarning = true
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        PipboyButton(
+            text = strings.settingsBack,
+            onClick = onClose,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = if (isEnglish) "Back to app" else "Zurück zur App"
+                },
+            isSecondary = true
         )
     }
 

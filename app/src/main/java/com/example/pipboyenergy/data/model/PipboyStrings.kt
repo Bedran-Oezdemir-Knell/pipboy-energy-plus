@@ -37,64 +37,10 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val perksTitle: String get() = if (isEnglish) "PERKS & ACHIEVEMENTS" else "PERKS & ERFOLGE"
     val perkUnlocked: String get() = if (isEnglish) "UNLOCKED" else "FREI"
     val perkLocked: String get() = if (isEnglish) "LOCKED" else "GESPERRT"
-    val staticNoiseTitle: String get() = if (isEnglish) "STATIC NOISE" else "FUNK-RAUSCHEN"
-    val staticNoiseOff: String get() = if (isEnglish) "OFF" else "AUS"
-    val staticNoiseQuiet: String get() = if (isEnglish) "QUIET" else "LEISE"
-    val staticNoiseMedium: String get() = if (isEnglish) "MEDIUM" else "MITTEL"
-    val staticNoiseUnavailable: String get() = if (isEnglish) "AUDIO OUTPUT UNAVAILABLE" else "AUDIO-AUSGABE NICHT VERFÜGBAR"
     val activateProtection: String get() = if (isEnglish) "ACTIVATE PROTECTION MODE" else "SCHUTZ-MODUS AKTIVIEREN"
     val deactivateProtection: String get() = if (isEnglish) "DEACTIVATE PROTECTION MODE" else "SCHUTZ-MODUS DEAKTIVIEREN"
     val vaultImpulseTitle: String get() = if (isEnglish) "VAULT-TEC DAILY IMPULSE" else "VAULT-TEC TAGES-IMPULS"
-    val vaultImpulseText: String
-        get() {
-            val quotesEn = listOf(
-                "\"War. War never changes. And neither does your to-do list.\"",
-                "\"Vault-Tec reminder: Ignoring quests does not make them disappear.\"",
-                "\"Rise and shine, Vault Dweller. The wasteland won’t clean itself.\"",
-                "\"Mandatory productivity check! Have you completed at least one objective today?\"",
-                "\"Another settlement needs your help… starting with your own room.\"",
-                "\"Status update required. Grab a Stimpak and get moving!\"",
-                "\"The Overseer is watching. Just kidding. Or am I?\"",
-                "\"You're S.P.E.C.I.A.L. – act like it for the next 5 minutes.\"",
-                "\"One small step out of the Vault, one giant leap for your sanity.\"",
-                "\"You don’t need a Fat Man for this task. Just start.\"",
-                "\"Courage isn't the absence of low LP – it's doing the quest anyway.\"",
-                "\"Even a Level 1 Dweller can clear a room one item at a time.\"",
-                "\"Low HP detected. Switch to survival basics and conserve your energy.\"",
-                "\"Rad levels rising? Pause, hydrate, and come back tomorrow.\"",
-                "\"Rest well, Dweller. Tomorrow is another day in the wasteland.\"",
-                "\"Taking a break is not failing a quest. It’s smart pacing.\"",
-                "\"Quest completed! Here are your bottle caps – spend them wisely.\"",
-                "\"Critical hit! That task didn't stand a chance.\"",
-                "\"Loot secured. You earned yourself a guilt-free reward.\"",
-                "\"Democracy is non-negotiable… and so is taking care of yourself.\""
-            )
-            val quotesDe = listOf(
-                "\"Krieg. Krieg bleibt immer gleich. Und deine To-do-Liste auch.\"",
-                "\"Vault-Tec-Erinnerung: Quests zu ignorieren lässt sie nicht verschwinden.\"",
-                "\"Aufstehen, Vault-Bewohner. Das Ödland räumt sich nicht von selbst auf.\"",
-                "\"Pflicht-Produktivitätsprüfung! Hast du heute schon mindestens ein Ziel erfüllt?\"",
-                "\"Eine weitere Siedlung braucht deine Hilfe… angefangen bei deinem eigenen Zimmer.\"",
-                "\"Status-Update erforderlich. Schnapp dir ein Stimpak und leg los!\"",
-                "\"Der Aufseher schaut zu. Nur Spaß. Oder etwa nicht?\"",
-                "\"Du bist S.P.E.C.I.A.L. – benimm dich für die nächsten 5 Minuten auch so.\"",
-                "\"Ein kleiner Schritt aus der Vault, ein großer Sprung für deinen Kopf.\"",
-                "\"Du brauchst keinen Fat Man für diese Aufgabe. Fang einfach an.\"",
-                "\"Mut bedeutet nicht volle LP – sondern die Quest trotzdem zu starten.\"",
-                "\"Selbst ein Level-1-Bewohner schafft einen Raum Stück für Stück.\"",
-                "\"Niedrige LP erkannt. Wechsel auf Überlebens-Basics und spar deine Energie.\"",
-                "\"Strahlung steigt? Kurz pausieren, Wasser trinken und morgen weitermachen.\"",
-                "\"Ruh dich aus, Bewohner. Morgen ist ein neuer Tag im Ödland.\"",
-                "\"Eine Pause ist keine gescheiterte Quest, sondern kluges Ressourcen-Management.\"",
-                "\"Quest abgeschlossen! Hier sind deine Kronkorken – gib sie weise aus.\"",
-                "\"Kritischer Treffer! Diese Aufgabe hatte keine Chance.\"",
-                "\"Beute gesichert. Du hast dir eine Belohnung ohne schlechtes Gewissen verdient.\"",
-                "\"Demokratie ist nicht verhandelbar… und auf dich selbst zu achten auch nicht.\""
-            )
-            val dayOfYear = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
-            val index = kotlin.math.abs(dayOfYear) % quotesEn.size
-            return if (isEnglish) quotesEn[index] else quotesDe[index]
-        }
+    val vaultImpulseText: String get() = "\"${VaultQuotes.daily(isEnglish)}\""
 
     // Quests Screen
     val weeklyPlanner: String get() = if (isEnglish) "> WEEKLY PLANNER:" else "> WOCHENTAGS-PLANER:"
@@ -130,47 +76,65 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val tutorialNext: String get() = if (isEnglish) "NEXT" else "WEITER"
     val tutorialFinish: String get() = if (isEnglish) "FINISH" else "FERTIG"
     val tutorialStart: String get() = if (isEnglish) "START TUTORIAL" else "TOUR STARTEN"
+    val settingsBack: String get() = if (isEnglish) "← BACK" else "← ZURÜCK"
+    val settingsGearDescription: String get() = if (isEnglish) "Open settings" else "Einstellungen öffnen"
     fun tutorialBody(step: Int): String = when (step) {
         0 -> if (isEnglish) {
-            "WELCOME, DWELLER! This app helps you manage daily life without pressure — adapted to your energy. Tap NEXT for a quick tour."
+            "WELCOME & BASIC PRINCIPLE: Pipboy Energy+ helps you pace daily life instead of chasing perfect streaks. Low-energy days count too — NEXT starts the tour."
         } else {
-            "WILLKOMMEN, BEWOHNER! Diese App hilft dir, deinen Alltag ohne Druck zu meistern – angepasst an deine Energie. Tippe auf WEITER für eine kurze Tour."
+            "WILLKOMMEN & GRUNDPINZIP: Pipboy Energy+ hilft dir, deinen Alltag bewusst einzuteilen – statt perfekte Serien erzwingen zu müssen. Auch an schwachen Tagen zählt etwas. Tippe auf WEITER."
         }
         1 -> if (isEnglish) {
-            "STAT – YOUR HP & PROTECTION MODE: Track your current health points (HP). On tough days, turn on LOW ENERGY MODE so only essential survival quests count."
+            "STAT – TOP BAR: Follow HP/LP and earned Bottle Caps here. The Low-Energy toggle protects your reserves; the gear opens all settings."
         } else {
-            "STAT – DEINE LP & SCHUTZMODUS: Hier siehst du deine aktuellen Lebenspunkte (LP). Wenn der Tag schwer ist, aktiviere den LOW-ENERGY-MODUS: Dann zählen nur noch die wichtigsten Basis-Quests."
+            "STAT – OBERER KOPFBEREICH: Hier siehst du LP/HP und deine Kronkorken. Mit LOW-ENERGY schützt du deine Reserven; über das Zahnrad öffnest du die Einstellungen."
         }
         2 -> if (isEnglish) {
-            "REACTOR MODE (FOCUS TIMER): Start a 5, 15, or 25-minute focus block with a built-in break. You can stop anytime — no HP penalty or punishment."
+            "STAT – BODY & LOW-ENERGY MODE: Check your current health and protection status. Turn Low-Energy on when overload starts; only essential survival tasks remain."
         } else {
-            "REAKTOR-MODUS (FOKUS-TIMER): Starte einen 5-, 15- oder 25-Minuten-Fokusblock mit eingebauter Pause. Abbrechen ist jederzeit erlaubt – ohne LP-Abzug und ohne Strafe."
+            "STAT – KÖRPERZUSTAND & LOW-ENERGY-MODUS: Prüfe hier deine aktuellen LP und deinen Schutzstatus. Bei Überforderung zählt nur noch das, was wirklich essenziell ist."
         }
         3 -> if (isEnglish) {
-            "S.P.E.C.I.A.L. & PERKS: Every task boosts an attribute (STR = Household, INT = Work, CHA = Social, END = Self-Care). Hit milestones to unlock perks and gentle bonuses."
+            "FOCUS – REACTOR TIMER: Choose 5, 15, or 25 minutes. It makes time visible and helps with starting paralysis; pause or stop anytime, with no HP penalty."
         } else {
-            "S.P.E.C.I.A.L. & PERKS: Jede Aufgabe stärkt ein Attribut (STR = Haushalt, INT = Arbeit, CHA = Soziales, END = Self-Care). Erreiche Meilensteine, um Perks und kleine Boni freizuschalten."
+            "FOKUS – REAKTOR-FOKUS-TIMER: Wähle 5, 15 oder 25 Minuten. So wird Zeit sichtbar und der Einstieg leichter; Pause oder Abbruch sind jederzeit ohne LP-Strafe möglich."
         }
         4 -> if (isEnglish) {
-            "QUESTS, MICRO-STEPS & RANDOM QUEST: Break tasks into tiny steps so nothing feels too big. Don't want to choose? Roll a RANDOM QUEST for 5 Bottle Caps!"
+            "FOCUS – S.P.E.C.I.A.L. & PERKS: Quests, habits, and check-ins build STR, INT, CHA, or END XP. Milestones unlock perks and useful bonuses."
         } else {
-            "QUESTS, MICRO-STEPS & ZUFALLS-QUEST: Plane Aufgaben mit kleinen Teilschritten, damit nichts zu groß wirkt. Keine Lust auf Entscheidungen? Würfle für 5 Kronkorken eine ZUFALLS-QUEST!"
+            "FOKUS – S.P.E.C.I.A.L. & PERKS: Quests, Gewohnheiten und Check-ins stärken STR, INT, CHA oder END. Meilensteine schalten Perks und kleine Boni frei."
         }
         5 -> if (isEnglish) {
-            "DATA – YOUR LOGBOOK: Track your mood and jot down thoughts. Over time, you'll see what drains you and what restores your energy."
+            "QUESTS – DAY PLANNER: Plan tasks by day and split them into Micro-Steps. The live timer tracks effort; rating completion adjusts LP cost and fast-completion speed bonus."
         } else {
-            "DATA – DEIN LOGBUCH: Halte deine Stimmung und freie Gedanken fest. So erkennst du mit der Zeit, was dir Energie gibt und was dich kostet."
+            "QUESTS – TAGESPLANER: Plane Aufgaben nach Tagen und teile sie in Micro-Steps. Der Live-Timer misst die Zeit; die Anstrengungs-Bewertung beeinflusst LP-Kosten und Tempo-Bonus."
         }
         6 -> if (isEnglish) {
-            "ITEMS – SHOP & FIRST AID: Spend earned Bottle Caps on guilt-free rewards. Feeling overwhelmed? Use the GROUNDING PROTOCOL (breathing + 5-4-3-2-1)."
+            "QUESTS – RANDOM QUEST & MOVE ASIDE: Draw a random quest for 5 Caps, or gently move one or all remaining quests to tomorrow."
         } else {
-            "ITEMS – SHOP & ERSTE HILFE: Tausche verdiente Kronkorken gegen echte Belohnungen ohne schlechtes Gewissen. Bei Überforderung hilft dir das GROUNDING-PROTOKOLL (Atmen + 5-4-3-2-1)."
+            "QUESTS – ZUFALLS-QUEST & SANFTES VERSCHIEBEN: Würfle eine Zufalls-Quest für 5 Kronkorken oder verschiebe einzelne bzw. alle offenen Aufgaben auf morgen."
         }
-        else -> if (isEnglish) {
-            "SETT – YOUR TERMINAL: Customize colors, language (DE/EN), alerts (Overseer Protocol), or export a backup. Direct crisis hotlines are also right here. Good luck!"
+        7 -> if (isEnglish) {
+            "DATA – MOOD & JOURNAL: Record mood, thoughts, and energy patterns. The optional log lock protects private entries."
         } else {
-            "SETT – DEIN TERMINAL: Ändere Farbe, Sprache (DE/EN), Benachrichtigungen (Overseer Protocol) oder exportiere ein Backup. In akuten Krisen findest du hier auch direkte Hotlines. Viel Erfolg!"
+            "DATA – STIMMUNG & LOGBUCH: Erfasse Stimmung, Gedanken und Muster deiner Energie. Die optionalen Protokoll-Sperre schützt private Einträge."
         }
+        8 -> if (isEnglish) {
+            "ITEMS – CARE & REWARD: Survival Habits can regenerate HP/LP. Use breathing or grounding during overload, then spend earned Caps on guilt-free rewards."
+        } else {
+            "ITEMS – PFLEGE & BELOHNUNG: Überlebens-Gewohnheiten können LP/HP regenerieren. Nutze Atem- oder Erdungs-Hilfe bei Überforderung und tausche Kronkorken gegen Belohnungen."
+        }
+        9 -> if (isEnglish) {
+            "SETTINGS – PERSONALIZE SAFELY: Change theme, language, Overseer alerts, JSON backup/restore, and crisis hotlines. Everything stays useful without added pressure."
+        } else {
+            "EINSTELLUNGEN – SICHER ANPASSEN: Wechsle Farben, Sprache, Overseer-Erinnerungen, JSON-Backup/Import und Krisen-Hotlines. Alles bleibt ohne zusätzlichen Druck nutzbar."
+        }
+        10 -> if (isEnglish) {
+            "YOU'RE READY: Start with the daily check-in or one tiny quest. You can restart this tour anytime from Settings."
+        } else {
+            "DU KANNST LOSLEGEN: Starte mit dem täglichen Check-in oder einer kleinen Quest. Diese Tour kannst du jederzeit in den Einstellungen neu starten."
+        }
+        else -> ""
     }
 
     // Time Slots & Timeline
@@ -180,16 +144,7 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val eveningSlot: String get() = if (isEnglish) "EVENING" else "ABEND"
     val anytimeSlot: String get() = if (isEnglish) "FLEXIBLE" else "FLEXIBEL"
 
-    // Routine Focus Mode
-    val startRoutine: String get() = if (isEnglish) "⚡ START ROUTINE" else "⚡ ROUTINE STARTEN"
-    val routineTitle: String get() = if (isEnglish) "> ROUTINE FOCUS MODE" else "> ROUTINE FOKUS-MODUS"
-    val stepProgress: String get() = if (isEnglish) "STEP" else "SCHRITT"
-    val stepDone: String get() = if (isEnglish) "✓ DONE" else "✓ ERLEDIGT"
-    val stepSkip: String get() = if (isEnglish) "⏭️ SKIP" else "⏭️ ÜBERSPRINGEN"
-    val routineFinished: String get() = if (isEnglish) "ROUTINE FINISHED!" else "ROUTINE BEENDET!"
-
     // Calendar Heatmap (DATA tab)
-    val calendarHeatmap: String get() = if (isEnglish) "HEATMAP" else "HEATMAP"
     val calendarTitle: String get() = if (isEnglish) "> MONTHLY ACTIVITY HEATMAP" else "> MONATS-AKTIVITÄTS-HEATMAP"
     val dayDetailsTitle: String get() = if (isEnglish) "> DAY DETAILS:" else "> TAGES-DETAILS:"
     val noActivityDay: String get() = if (isEnglish) "No recorded activity for this day." else "Keine Aktivitäten für diesen Tag erfasst."
@@ -327,9 +282,9 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val reactorManualTitle: String get() = if (isEnglish) "REACTOR MODE: MANUAL" else "REAKTOR-MODUS: ANLEITUNG"
     val reactorManualContent: String
         get() = if (isEnglish) {
-            "What is this mode for?\nReactor Mode helps you break tasks into manageable focus blocks (5, 15, or 25 minutes) — without overwhelm or pressure.\n\nHow it works:\n• Pick a time block (on low energy, start with 5 min).\n• Your active quest stays in view — like a calm co-op partner.\n• Each run is followed by a short break (5 min) to protect your HP.\n• You can abort anytime: Zero HP penalty, zero guilt."
+            "What is this mode for?\nReactor Mode helps you start tasks without overwhelm, keep track of time, and protect your energy (especially helpful with ADHD).\n\nHow to use it:\n• Beat starting paralysis (5-minute rule): Pick 5 minutes when a task feels huge. Tell yourself: 'I only have to do 5 minutes — then I can stop.' Often, starting is the hardest part.\n• Fight time blindness: Clear 5, 15, or 25-minute blocks make time visible so you don't get lost.\n• Hyperfocus protection: After every block, take the 5-minute break (stand up, drink water, breathe) so you don't burn out.\n• Low-pressure rule: You can pause or abort anytime. Zero HP penalty, zero guilt."
         } else {
-            "Wofür ist dieser Modus?\nDer Reaktor-Modus hilft dir, Aufgaben in überschaubare Fokus-Blöcke (5, 15 oder 25 Minuten) aufzuteilen – ohne Überforderung und ohne Druck.\n\nSo funktioniert es:\n• Wähle einen Zeitblock (bei wenig Energie starte mit 5 Min).\n• Die aktive Quest bleibt im Blick – wie ein ruhiger Co-Op-Partner.\n• Nach jedem Lauf folgt eine kurze Pause (5 Min), damit deine LP nicht einbrechen.\n• Abbrechen ist jederzeit erlaubt: Kein LP-Abzug, keine Strafe."
+            "Wofür ist dieser Modus?\nDer Reaktor-Modus hilft dir, Aufgaben ohne Überforderung zu starten, die Zeit im Blick zu behalten und deine Energie zu schützen – besonders hilfreich bei ADHS.\n\nSo nutzt du ihn am besten:\n• Anfangs-Blockade lösen (5-Minuten-Regel): Wenn sich etwas riesig anfühlt, starte nur mit 5 Min. Sag dir: 'Ich mache nur 5 Minuten, danach darf ich aufhören.' Oft ist nur der Start schwer.\n• Zeitgefühl stärken: Feste Blöcke (5, 15 oder 25 Min) machen Zeit sichtbar, damit du dich nicht verlierst.\n• Hyperfokus-Schutz: Mach nach jedem Block die 5-Minuten-Pause (kurz aufstehen, Wasser trinken, durchatmen), damit du nicht ausbrennst.\n• Kein Druck: Abbrechen ist jederzeit erlaubt – kein LP-Abzug, kein schlechtes Gewissen."
         }
     val reactorManualGotIt: String get() = if (isEnglish) "GOT IT" else "VERSTANDEN"
 

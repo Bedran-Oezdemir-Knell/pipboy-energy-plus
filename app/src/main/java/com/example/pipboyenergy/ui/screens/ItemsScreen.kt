@@ -77,7 +77,7 @@ fun ItemsScreen(
     val survivalListState = rememberLazyListState()
 
     LaunchedEffect(tutorialStep, selectedSection, survivalHabits.size, showBreathingTool) {
-        if (tutorialStep == 6) {
+        if (tutorialStep == 8) {
             if (selectedSection != 0) {
                 selectedSection = 0
             } else {
@@ -129,21 +129,41 @@ fun ItemsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = strings.survivalHabitsTitle,
-                                style = PipboyTypography.titleMedium,
-                                color = pipboyColors.primary,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = strings.survivalHabitsTitle,
+                                    style = PipboyTypography.titleMedium,
+                                    color = pipboyColors.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
+                                )
 
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(pipboyColors.primary)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = strings.healthBadge,
+                                        style = PipboyTypography.labelSmall,
+                                        color = pipboyColors.background,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                             PipboyButton(
                                 text = strings.addHabit,
-                                onClick = { showAddHabitDialog = true }
+                                onClick = { showAddHabitDialog = true },
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
@@ -237,8 +257,8 @@ fun ItemsScreen(
                     item {
                         PipboyCard(
                             modifier = Modifier.tutorialTarget(
-                                step = 6,
-                                isActive = tutorialStep == 6,
+                                step = 8,
+                                isActive = tutorialStep == 8,
                                 accentColor = pipboyColors.primary,
                                 targetId = "items-grounding"
                             ),
@@ -282,21 +302,28 @@ fun ItemsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "> ${strings.shopTab}:",
-                                style = PipboyTypography.titleMedium,
-                                color = pipboyColors.primary,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "> ${strings.shopTab}:",
+                                    style = PipboyTypography.titleMedium,
+                                    color = pipboyColors.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
 
                             PipboyButton(
                                 text = strings.addReward,
-                                onClick = { showAddRewardDialog = true }
+                                onClick = { showAddRewardDialog = true },
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }

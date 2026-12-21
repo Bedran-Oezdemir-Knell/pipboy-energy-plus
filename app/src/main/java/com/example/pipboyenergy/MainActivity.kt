@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.activity.compose.BackHandler
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -61,6 +62,7 @@ import com.example.pipboyenergy.ui.components.TutorialTargetBounds
 import com.example.pipboyenergy.ui.components.VaultTecSplashScreen
 import com.example.pipboyenergy.ui.components.WelcomeLoginDialog
 import com.example.pipboyenergy.ui.screens.DataScreen
+import com.example.pipboyenergy.ui.screens.FocusScreen
 import com.example.pipboyenergy.ui.screens.ItemsScreen
 import com.example.pipboyenergy.ui.screens.QuestsScreen
 import com.example.pipboyenergy.ui.screens.SettingsScreen
@@ -96,6 +98,7 @@ class MainActivity : FragmentActivity() {
             setContent {
                 val uiState by viewModel.uiState.collectAsState()
                 var isLoading by remember { mutableStateOf(true) }
+                var showSettings by remember { mutableStateOf(false) }
                 var dataTabUnlocked by remember { mutableStateOf(false) }
                 var dataLockError by remember { mutableStateOf<String?>(null) }
                 val context = LocalContext.current
@@ -200,6 +203,10 @@ class MainActivity : FragmentActivity() {
                             pagerState.animateScrollToPage(targetPage)
                         }
                     }
+                    showSettings = uiState.showTutorial && uiState.tutorialStep == 9
+                    if (uiState.showTutorial && uiState.tutorialStep != 9 && showSettings) {
+                        showSettings = false
+                    }
                 }
 
                 // Clean single-direction Sync: update ViewModel ONLY when Pager has fully settled!
@@ -243,20 +250,25 @@ class MainActivity : FragmentActivity() {
                                     .padding(innerPadding)
                             ) {
                                 Column(modifier = Modifier.fillMaxSize()) {
-                                    // Top Pip-Boy Status Header (AP removed, LVL centered)
+                                    // Top Pip-Boy Status Header
                                     PipboyTopHeader(
                                         userName = uiState.userName,
                                         vaultNumber = uiState.vaultNumber,
                                         currentHp = uiState.currentHp,
                                         maxHp = uiState.maxHp,
                                         level = uiState.level,
+                                        xp = uiState.xp,
+                                        xpForNextLevel = 100,
+                                        xpProgress = (uiState.xp.coerceAtLeast(0) % 100).toFloat() / 100f,
                                         caps = uiState.caps,
                                         lowEnergyMode = uiState.lowEnergyMode,
                                         isEnglish = uiState.isEnglish,
-                                        onToggleLowEnergy = { viewModel.toggleLowEnergyMode() }
+                                        onToggleLowEnergy = { viewModel.toggleLowEnergyMode() },
+                                        onOpenSettings = { showSettings = true },
+                                        tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
                                     )
 
-                                    // Top Navigation Tab Bar (STAT / QUESTS / DATA / ITEMS / SETTINGS)
+                                    // Top Navigation Tab Bar (STAT / FOKUS / QUESTS / DATA / ITEMS)
                                     PipboyTabBar(
                                         selectedTab = PipboyTab.entries[pagerState.settledPage],
                                         onTabSelected = { tab ->
@@ -278,13 +290,13 @@ class MainActivity : FragmentActivity() {
                                                     maxHp = uiState.maxHp,
                                                     lowEnergyMode = uiState.lowEnergyMode,
                                                     isEnglish = uiState.isEnglish,
-                                                    quests = uiState.quests,
+                                                    onToggleLowEnergy = { viewModel.toggleLowEnergyMode() },
+                                                    tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
+                                                )
+                                                PipboyTab.FOCUS -> FocusScreen(
                                                     attributeXp = uiState.attributeXp,
                                                     perks = uiState.perks,
-                                                    staticNoiseLevel = uiState.staticNoiseLevel,
-                                                    isScreenActive = uiState.selectedTab == PipboyTab.STAT,
-                                                    onToggleLowEnergy = { viewModel.toggleLowEnergyMode() },
-                                                    onStaticNoiseLevelChange = { viewModel.updateStaticNoiseLevel(it) },
+                                                    isEnglish = uiState.isEnglish,
                                                     onAddXpAndCaps = { xp, caps -> viewModel.addXpAndCaps(xp, caps) },
                                                     tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
                                                 )
@@ -323,11 +335,9 @@ class MainActivity : FragmentActivity() {
                                                     DataScreen(
                                                         moodLogs = uiState.moodLogs,
                                                         journalEntries = uiState.journalEntries,
-                                                        quests = uiState.quests,
                                                         isEnglish = uiState.isEnglish,
                                                         onAddMoodLog = { viewModel.addMoodLog(it) },
                                                         onAddJournalEntry = { viewModel.addJournalEntry(it) },
-                                                        onAddQuest = { viewModel.addQuest(it) },
                                                         tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
                                                     )
                                                 }
@@ -345,34 +355,6 @@ class MainActivity : FragmentActivity() {
                                                     onTriggerAlarm = { viewModel.triggerAlarm() },
                                                     onTickRewardTimers = { viewModel.tickRewardTimers() },
                                                     onHealHp = { viewModel.healHp(it) },
-                                                    tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
-                                                )
-                                                PipboyTab.SETTINGS -> SettingsScreen(
-                                                    currentThemeStyle = uiState.themeStyle,
-                                                    isEnglish = uiState.isEnglish,
-                                                    selectedCountry = uiState.selectedCountry,
-                                                    customR = uiState.customR,
-                                                    customG = uiState.customG,
-                                                    customB = uiState.customB,
-                                                    userName = uiState.userName,
-                                                    vaultNumber = uiState.vaultNumber,
-                                                    arschtrittEnabled = uiState.arschtrittEnabled,
-                                                    overseerSlot10 = uiState.overseerSlot10,
-                                                    overseerSlot15 = uiState.overseerSlot15,
-                                                    overseerSlot18 = uiState.overseerSlot18,
-                                                    logLockEnabled = uiState.logLockEnabled,
-                                                    onToggleLanguage = { viewModel.toggleLanguage() },
-                                                    onToggleLogLock = { viewModel.toggleLogLock() },
-                                                    onToggleArschtritt = { viewModel.toggleArschtritt() },
-                                                    onUpdateOverseerSlots = { s10, s15, s18 -> viewModel.updateOverseerSlots(s10, s15, s18) },
-                                                    onUpdateCountry = { viewModel.updateCountry(it) },
-                                                    onSaveRgbTheme = { r, g, b -> viewModel.saveRgbThemeOnly(r, g, b) },
-                                                    onUpdateProfile = { name, vault -> viewModel.updateProfile(name, vault) },
-                                                    onExportBackup = { viewModel.exportBackupJson() },
-                                                    onImportBackup = { viewModel.importBackupJson(it) },
-                                                    onLogout = { viewModel.logout() },
-                                                    onClearData = { viewModel.clearAllData() },
-                                                    onStartTutorial = { viewModel.startTutorial() },
                                                     tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
                                                 )
                                             }
@@ -445,6 +427,62 @@ class MainActivity : FragmentActivity() {
 
                             }
 
+                        }
+                    }
+
+                    BackHandler(enabled = showSettings) {
+                        showSettings = false
+                    }
+
+                    if (showSettings && !isLoading) {
+                        val colors = LocalPipboyColors.current
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(colors.background)
+                                .zIndex(40f)
+                        ) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                PipboyButton(
+                                    text = strings.settingsBack,
+                                    onClick = { showSettings = false },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(8.dp),
+                                    isSecondary = true
+                                )
+                                SettingsScreen(
+                                    currentThemeStyle = uiState.themeStyle,
+                                    isEnglish = uiState.isEnglish,
+                                    selectedCountry = uiState.selectedCountry,
+                                    customR = uiState.customR,
+                                    customG = uiState.customG,
+                                    customB = uiState.customB,
+                                    userName = uiState.userName,
+                                    vaultNumber = uiState.vaultNumber,
+                                    arschtrittEnabled = uiState.arschtrittEnabled,
+                                    overseerSlot10 = uiState.overseerSlot10,
+                                    overseerSlot15 = uiState.overseerSlot15,
+                                    overseerSlot18 = uiState.overseerSlot18,
+                                    logLockEnabled = uiState.logLockEnabled,
+                                    onToggleLanguage = { viewModel.toggleLanguage() },
+                                    onToggleLogLock = { viewModel.toggleLogLock() },
+                                    onToggleArschtritt = { viewModel.toggleArschtritt() },
+                                    onUpdateOverseerSlots = { s10, s15, s18 -> viewModel.updateOverseerSlots(s10, s15, s18) },
+                                    onUpdateCountry = { viewModel.updateCountry(it) },
+                                    onSaveRgbTheme = { r, g, b -> viewModel.saveRgbThemeOnly(r, g, b) },
+                                    onUpdateProfile = { name, vault -> viewModel.updateProfile(name, vault) },
+                                    onExportBackup = { viewModel.exportBackupJson() },
+                                    onImportBackup = { viewModel.importBackupJson(it) },
+                                    onLogout = { viewModel.logout() },
+                                    onClearData = { viewModel.clearAllData() },
+                                    onStartTutorial = {
+                                        showSettings = false
+                                        viewModel.startTutorial()
+                                    },
+                                    tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
+                                )
+                            }
                         }
                     }
 

@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +39,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -159,7 +164,7 @@ fun VaultTecSplashScreen(
 }
 
 /**
- * Main Pip-Boy Top Status Bar with User Profile & Persistent LP Bar (AP removed, LVL centered)
+ * Main Pip-Boy Top Status Bar with User Profile and persistent HP/Caps status
  */
 @Composable
 fun PipboyTopHeader(
@@ -168,13 +173,25 @@ fun PipboyTopHeader(
     currentHp: Int = 100,
     maxHp: Int = 100,
     level: Int,
+    xp: Int,
+    xpForNextLevel: Int = 100,
+    xpProgress: Float = 0f,
     caps: Int,
     lowEnergyMode: Boolean,
     isEnglish: Boolean,
-    onToggleLowEnergy: () -> Unit
+    onToggleLowEnergy: () -> Unit,
+    onOpenSettings: () -> Unit,
+    tutorialStep: Int? = null
 ) {
     val pipboyColors = LocalPipboyColors.current
     val strings = PipboyStrings(isEnglish)
+    val safeTargetXp = xpForNextLevel.coerceAtLeast(1)
+    val safeProgress = if (xpProgress != 0f) {
+        xpProgress.coerceIn(0f, 1f)
+    } else {
+        (xp.coerceAtLeast(0) % safeTargetXp).toFloat() / safeTargetXp
+    }
+    val currentLevelXp = xp.coerceAtLeast(0) % safeTargetXp
 
     Column(
         modifier = Modifier
@@ -182,6 +199,12 @@ fun PipboyTopHeader(
             .background(pipboyColors.surface)
             .border(1.5.dp, pipboyColors.primary)
             .padding(horizontal = 10.dp, vertical = 6.dp)
+            .tutorialTarget(
+                step = 1,
+                isActive = tutorialStep == 1,
+                accentColor = pipboyColors.primary,
+                targetId = "header-status-bar"
+            )
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -208,64 +231,134 @@ fun PipboyTopHeader(
 
             Spacer(modifier = Modifier.width(6.dp))
 
-            // Low Energy Mode Toggle
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(if (lowEnergyMode) pipboyColors.primary.copy(alpha = 0.25f) else pipboyColors.dark)
-                    .border(width = 1.5.dp, color = pipboyColors.primary)
-                    .clickable { onToggleLowEnergy() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = if (lowEnergyMode) strings.lowEnergyOn else strings.lowEnergyOff,
+                    text = "${strings.capsHeader}: $caps",
                     style = PipboyTypography.labelSmall,
-                    color = pipboyColors.primary,
-                    fontWeight = FontWeight.Bold
+                    color = pipboyColors.alert,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
                 )
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(if (lowEnergyMode) pipboyColors.primary.copy(alpha = 0.25f) else pipboyColors.dark)
+                        .border(width = 1.5.dp, color = pipboyColors.primary)
+                        .clickable { onToggleLowEnergy() }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (lowEnergyMode) strings.lowEnergyOn else strings.lowEnergyOff,
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.tutorialTarget(
+                        step = 9,
+                        isActive = tutorialStep == 9,
+                        accentColor = pipboyColors.primary,
+                        targetId = "header-settings-gear"
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = strings.settingsGearDescription,
+                        tint = pipboyColors.primary
+                    )
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Status Line: HP / LVL (Centered) / CAPS (AP removed)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "HP $currentHp/$maxHp",
-                style = PipboyTypography.labelSmall,
-                color = pipboyColors.primary,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "LVL $level",
-                style = PipboyTypography.labelSmall,
-                color = pipboyColors.secondary,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "${strings.capsHeader}: $caps",
-                style = PipboyTypography.labelSmall,
-                color = pipboyColors.alert,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        PipboyHeaderBarRow(
+            label = if (isEnglish) "HP" else "LP",
+            progress = if (maxHp > 0) {
+                (currentHp.coerceAtLeast(0).toFloat() / maxHp.toFloat()).coerceIn(0f, 1f)
+            } else 0f,
+            valueText = "$currentHp/$maxHp",
+            color = pipboyColors.primary
+        )
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Persistent LP Progress Bar in Header (Visible in every tab!)
-        PipboyProgressBar(
-            progress = currentHp.toFloat() / maxHp.toFloat(),
-            barColor = if (currentHp <= 20) pipboyColors.warning else pipboyColors.primary
+        PipboyHeaderBarRow(
+            label = "LVL $level",
+            progress = safeProgress,
+            valueText = "$currentLevelXp/$safeTargetXp XP",
+            color = pipboyColors.primary
+        )
+    }
+}
+
+@Composable
+private fun PipboyHeaderBarRow(
+    label: String,
+    progress: Float,
+    valueText: String,
+    color: Color
+) {
+    val pipboyColors = LocalPipboyColors.current
+    val safeProgress = progress.coerceIn(0f, 1f)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = label,
+            style = PipboyTypography.labelSmall,
+            color = color,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(8.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .border(1.dp, color)
+                .background(pipboyColors.dark)
+        ) {
+            if (safeProgress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .weight(safeProgress)
+                        .background(color)
+                )
+            }
+            if (safeProgress < 1f) {
+                Box(modifier = Modifier.weight(1f - safeProgress))
+            }
+        }
+
+        Text(
+            text = valueText,
+            style = PipboyTypography.labelSmall,
+            color = pipboyColors.secondary,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
 
 /**
- * Top Tab Bar (STAT / QUESTS / DATA / ITEMS / SETTINGS)
+ * Top Tab Bar (STAT / FOKUS / QUESTS / DATA / ITEMS)
  */
 @Composable
 fun PipboyTabBar(

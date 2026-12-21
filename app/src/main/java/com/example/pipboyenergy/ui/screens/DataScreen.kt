@@ -55,16 +55,14 @@ import java.util.Locale
 fun DataScreen(
     moodLogs: List<MoodLog>,
     journalEntries: List<JournalEntry>,
-    quests: List<Quest> = emptyList(),
     isEnglish: Boolean,
     onAddMoodLog: (MoodLog) -> Unit,
     onAddJournalEntry: (JournalEntry) -> Unit,
-    onAddQuest: ((Quest) -> Unit)? = null,
     tutorialStep: Int? = null
 ) {
     val pipboyColors = LocalPipboyColors.current
     val strings = PipboyStrings(isEnglish)
-    var selectedSection by remember { mutableIntStateOf(0) } // 0 = Mood Logger, 1 = Journal, 2 = Calendar Heatmap
+    var selectedSection by remember { mutableIntStateOf(0) } // 0 = Mood Logger, 1 = Journal
     val moodListState = rememberLazyListState()
 
     var newMoodLevel by remember { mutableIntStateOf(3) }
@@ -73,7 +71,7 @@ fun DataScreen(
     var newJournalText by remember { mutableStateOf("") }
 
     LaunchedEffect(tutorialStep) {
-        if (tutorialStep == 5) selectedSection = 0
+        if (tutorialStep == 7) selectedSection = 0
     }
 
     Column(
@@ -81,7 +79,7 @@ fun DataScreen(
             .fillMaxSize()
             .padding(12.dp)
     ) {
-        // Section Selector Tabs: STIMMUNG vs LOGBUCH vs HEATMAP
+        // Section Selector Tabs: STIMMUNG vs LOGBUCH
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -98,11 +96,6 @@ fun DataScreen(
                 isSelected = selectedSection == 1,
                 onClick = { selectedSection = 1 }
             )
-            SectionChip(
-                text = strings.calendarHeatmap,
-                isSelected = selectedSection == 2,
-                onClick = { selectedSection = 2 }
-            )
         }
 
         when (selectedSection) {
@@ -116,8 +109,8 @@ fun DataScreen(
                     item {
                         PipboyCard(
                             modifier = Modifier.tutorialTarget(
-                                step = 5,
-                                isActive = tutorialStep == 5,
+                                step = 7,
+                                isActive = tutorialStep == 7,
                                 accentColor = pipboyColors.primary,
                                 targetId = "data-mood-card"
                             ),
@@ -271,23 +264,6 @@ fun DataScreen(
                                 color = pipboyColors.primary
                             )
                         }
-                    }
-                }
-            }
-            2 -> {
-                // Monthly Calendar Heatmap
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item {
-                        EnergyCalendarGrid(
-                            moodLogs = moodLogs,
-                            journalEntries = journalEntries,
-                            quests = quests,
-                            isEnglish = isEnglish,
-                            onAddQuest = onAddQuest
-                        )
                     }
                 }
             }

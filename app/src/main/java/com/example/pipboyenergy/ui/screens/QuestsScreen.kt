@@ -53,7 +53,6 @@ import com.example.pipboyenergy.data.model.QuestCategory
 import com.example.pipboyenergy.data.model.QuestTimeSlot
 import com.example.pipboyenergy.ui.components.PipboyButton
 import com.example.pipboyenergy.ui.components.PipboyCard
-import com.example.pipboyenergy.ui.components.PipboyProgressBar
 import com.example.pipboyenergy.ui.components.tutorialTarget
 import com.example.pipboyenergy.ui.theme.LocalPipboyColors
 import com.example.pipboyenergy.ui.theme.PipboyTypography
@@ -94,11 +93,11 @@ fun QuestsScreen(
     var randomQuestCategory by remember { mutableStateOf<QuestCategory?>(null) }
     var notEnoughCapsForRandomQuest by remember { mutableStateOf(false) }
     var questToRate by remember { mutableStateOf<Quest?>(null) }
-    var activeRoutineQuest by remember { mutableStateOf<Quest?>(null) }
     val questListState = rememberLazyListState()
 
     LaunchedEffect(tutorialStep) {
-        if (tutorialStep == 4) questListState.animateScrollToItem(0)
+        if (tutorialStep == 5) questListState.animateScrollToItem(0)
+        if (tutorialStep == 6) questListState.animateScrollToItem(0)
     }
 
     // Live Stopwatch Ticker Loop
@@ -167,8 +166,8 @@ fun QuestsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .tutorialTarget(
-                    step = 4,
-                    isActive = tutorialStep == 4,
+                    step = 6,
+                    isActive = tutorialStep == 6,
                     accentColor = pipboyColors.primary,
                     targetId = "quests-random-button"
                 )
@@ -200,7 +199,14 @@ fun QuestsScreen(
 
         // Top Header: Planner title & "Rest auf morgen" Button with generous vertical spacing
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .tutorialTarget(
+                    step = 5,
+                    isActive = tutorialStep == 5,
+                    accentColor = pipboyColors.primary,
+                    targetId = "quests-planner"
+                ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -359,7 +365,6 @@ fun QuestsScreen(
                                 },
                                 onPauseTimer = { onPauseTimer(quest.id) },
                                 onRescheduleGently = { onPauseQuestForToday(quest.id) },
-                                onStartRoutine = { activeRoutineQuest = quest },
                                 onUncompleteClick = { onUncompleteQuest(quest) },
                                 onDeleteQuest = { onDeleteQuest(quest.id) },
                                 onToggleEssential = { onToggleEssential(quest) },
@@ -370,25 +375,6 @@ fun QuestsScreen(
                 }
             }
         }
-    }
-
-    // Routine Focus Mode Modal / Overlay
-    activeRoutineQuest?.let { quest ->
-        RoutineFocusModal(
-            quest = quest,
-            strings = strings,
-            onDismiss = { activeRoutineQuest = null },
-            onStepCompleted = { step ->
-                onToggleMicroStepCompleted(quest, step.copy(isCompleted = true))
-            },
-            onCompleteRoutine = {
-                val targetQuest = activeRoutineQuest
-                activeRoutineQuest = null
-                if (targetQuest != null) {
-                    questToRate = targetQuest
-                }
-            }
-        )
     }
 
     // Effort Rating Dialog when stopping timer and finishing a task
@@ -588,7 +574,6 @@ fun QuestCardItem(
     onStopTimer: () -> Unit,
     onPauseTimer: () -> Unit,
     onRescheduleGently: () -> Unit,
-    onStartRoutine: () -> Unit,
     onUncompleteClick: () -> Unit,
     onDeleteQuest: () -> Unit,
     onToggleEssential: () -> Unit,
@@ -752,14 +737,6 @@ fun QuestCardItem(
                             }
                         }
 
-                        if (!quest.isCompleted) {
-                            PipboyButton(
-                                text = strings.startRoutine,
-                                onClick = onStartRoutine,
-                                isSecondary = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
                     }
                 }
             }
@@ -848,196 +825,6 @@ fun QuestCardItem(
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Fullscreen / Modal Routine Focus Mode for Micro-Steps
- */
-@Composable
-fun RoutineFocusModal(
-    quest: Quest,
-    strings: PipboyStrings,
-    onDismiss: () -> Unit,
-    onStepCompleted: (MicroStep) -> Unit,
-    onCompleteRoutine: () -> Unit
-) {
-    val pipboyColors = LocalPipboyColors.current
-    var currentStepIndex by remember { mutableIntStateOf(0) }
-
-    val minutes = quest.elapsedSeconds / 60
-    val seconds = quest.elapsedSeconds % 60
-    val formattedTime = String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
-
-    val microSteps = quest.microSteps
-    val currentStep = microSteps.getOrNull(currentStepIndex)
-
-    Dialog(onDismissRequest = onDismiss) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(pipboyColors.background)
-                .border(2.dp, pipboyColors.primary)
-                .padding(16.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Top Header Bar
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = strings.routineTitle,
-                            style = PipboyTypography.labelSmall,
-                            color = pipboyColors.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        PipboyButton(
-                            text = "X",
-                            onClick = onDismiss,
-                            isSecondary = true
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = quest.title,
-                        style = PipboyTypography.titleMedium,
-                        color = pipboyColors.primary,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Progress Bar & Timer
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${strings.stepProgress} ${currentStepIndex + 1} / ${microSteps.size.coerceAtLeast(1)}",
-                            style = PipboyTypography.labelMedium,
-                            color = pipboyColors.secondary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "⏱️ $formattedTime",
-                            style = PipboyTypography.labelMedium,
-                            color = pipboyColors.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    PipboyProgressBar(
-                        progress = (currentStepIndex + 1).toFloat() / microSteps.size.coerceAtLeast(1).toFloat(),
-                        label = "ROUTINE PROGRESS"
-                    )
-                }
-
-                // Center Large Current Micro-Step Display
-                if (currentStep != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .padding(vertical = 16.dp)
-                            .background(pipboyColors.dark)
-                            .border(2.dp, pipboyColors.primary)
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "> ${strings.stepProgress} ${currentStepIndex + 1}:",
-                                style = PipboyTypography.labelSmall,
-                                color = pipboyColors.secondary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(
-                                text = currentStep.text,
-                                style = PipboyTypography.titleLarge,
-                                color = pipboyColors.primary,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = strings.routineFinished,
-                            style = PipboyTypography.titleLarge,
-                            color = pipboyColors.primary,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-
-                // Bottom Action Row (Accessible large touch targets)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    PipboyButton(
-                        text = strings.stepSkip,
-                        onClick = {
-                            if (currentStepIndex < microSteps.size - 1) {
-                                currentStepIndex++
-                            } else {
-                                onCompleteRoutine()
-                            }
-                        },
-                        isSecondary = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize()
-                    )
-
-                    PipboyButton(
-                        text = strings.stepDone,
-                        onClick = {
-                            if (currentStep != null) {
-                                onStepCompleted(currentStep)
-                            }
-                            if (currentStepIndex < microSteps.size - 1) {
-                                currentStepIndex++
-                            } else {
-                                onCompleteRoutine()
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1.2f)
-                            .fillMaxSize()
-                    )
                 }
             }
         }

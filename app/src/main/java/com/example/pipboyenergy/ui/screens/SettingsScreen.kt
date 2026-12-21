@@ -6,7 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,7 +26,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +48,6 @@ import com.example.pipboyenergy.ui.theme.PipboyThemeStyle
 import com.example.pipboyenergy.ui.theme.PipboyTypography
 import java.util.Locale
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     currentThemeStyle: PipboyThemeStyle,
@@ -86,12 +81,6 @@ fun SettingsScreen(
     val strings = PipboyStrings(isEnglish, selectedCountry)
     val context = LocalContext.current
     val scrollState = rememberScrollState()
-    val backupRequester = remember { BringIntoViewRequester() }
-
-    LaunchedEffect(tutorialStep) {
-        if (tutorialStep == 7) backupRequester.bringIntoView()
-    }
-
     var importJsonData by remember { mutableStateOf<String?>(null) }
     var importStats by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     var showImportConfirmDialog by remember { mutableStateOf(false) }
@@ -130,7 +119,13 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(12.dp),
+            .padding(12.dp)
+            .tutorialTarget(
+                step = 9,
+                isActive = tutorialStep == 9,
+                accentColor = pipboyColors.primary,
+                targetId = "settings-overlay"
+            ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Language Toggle Button (Deutsch / English)
@@ -422,14 +417,6 @@ fun SettingsScreen(
 
         // JSON Backup Export & Import Card
         PipboyCard(
-            modifier = Modifier
-                .bringIntoViewRequester(backupRequester)
-                .tutorialTarget(
-                    step = 7,
-                    isActive = tutorialStep == 7,
-                    accentColor = pipboyColors.primary,
-                    targetId = "settings-backup"
-                ),
             title = if (isEnglish) "DATA BACKUP (JSON)" else "DATEN-SICHERUNG (JSON)",
             badgeText = if (isEnglish) "BACKUP" else "SICHERUNG"
         ) {

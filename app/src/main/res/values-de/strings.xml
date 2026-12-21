@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Pipboy Energy+</string>
+    <string name="shortcut_quests_short">Quests</string>
+    <string name="shortcut_quests_long">Quests öffnen</string>
+    <string name="shortcut_items_short">Self-Care</string>
+    <string name="shortcut_items_long">Self-Care öffnen</string>
+    <string name="quick_tile_title">Pip-Boy</string>
+    <string name="quick_tile_hp_format">LP %1$d</string>
+    <string name="quick_tile_status_low_energy">Schutzmodus</string>
+    <string name="quick_tile_status_ready">Bereit</string>
+</resources>

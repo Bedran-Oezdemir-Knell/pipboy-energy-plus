@@ -15,9 +15,17 @@ class PipboyQuickTileService : TileService() {
         val lp = repository.currentHp
         val tile = qsTile ?: return
         tile.state = Tile.STATE_ACTIVE
-        tile.label = "Pip-Boy LP: $lp"
+        tile.label = getString(com.example.pipboyenergy.R.string.quick_tile_title)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = if (repository.lowEnergyMode) "Low-Energy ON" else "Vault Ready"
+            val hpLabel = getString(com.example.pipboyenergy.R.string.quick_tile_hp_format, lp)
+            val modeLabel = getString(
+                if (repository.lowEnergyMode) {
+                    com.example.pipboyenergy.R.string.quick_tile_status_low_energy
+                } else {
+                    com.example.pipboyenergy.R.string.quick_tile_status_ready
+                }
+            )
+            tile.subtitle = "$hpLabel · $modeLabel"
         }
         tile.updateTile()
     }

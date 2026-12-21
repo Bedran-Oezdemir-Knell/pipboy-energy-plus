@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -141,7 +143,7 @@ fun TutorialOverlay(
                 )
             }
             Text(
-                text = "${strings.tutorialStepLabel} ${step + 1} / 8",
+                text = "${strings.tutorialStepLabel} ${step + 1} / ${com.example.pipboyenergy.data.model.TUTORIAL_STEP_COUNT}",
                 style = PipboyTypography.labelSmall,
                 color = colors.secondary,
                 fontWeight = FontWeight.Bold
@@ -150,7 +152,10 @@ fun TutorialOverlay(
                 text = strings.tutorialBody(step),
                 style = PipboyTypography.bodyMedium,
                 color = colors.primary,
-                textAlign = TextAlign.Start
+                textAlign = TextAlign.Start,
+                modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -165,7 +170,7 @@ fun TutorialOverlay(
                     )
                 }
                 PipboyButton(
-                    text = if (step == 7) strings.tutorialFinish else strings.tutorialNext,
+                    text = if (step == com.example.pipboyenergy.data.model.TUTORIAL_STEP_COUNT - 1) strings.tutorialFinish else strings.tutorialNext,
                     onClick = onNext,
                     modifier = Modifier.weight(1f)
                 )

@@ -23,6 +23,7 @@ import com.example.pipboyenergy.data.model.randomQuestTemplates
 import com.example.pipboyenergy.data.model.specialAttribute
 import com.example.pipboyenergy.data.model.tutorialTabForStep
 import com.example.pipboyenergy.ui.viewmodel.PipboyUiState
+import com.example.pipboyenergy.ui.viewmodel.pauseRemainingQuests
 import com.example.pipboyenergy.ui.viewmodel.startTutorial
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +31,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PipboyLogicTest {
+
+    @Test
+    fun uiLevelIsDerivedFromXp() {
+        val state = PipboyUiState(xp = 99)
+
+        assertEquals(1, state.level)
+        assertEquals(2, state.copy(xp = 100).level)
+    }
 
     @Test
     fun testEffortLpDamageCalculation() {
@@ -123,6 +132,22 @@ class PipboyLogicTest {
         assertTrue(updatedRewards.any { it.title == "Running" })
         assertTrue(updatedRewards.any { it.title == "Unclaimed" })
         assertFalse(updatedRewards.any { it.title == "Expired" })
+    }
+
+    @Test
+    fun bulkPauseIncludesEssentialQuestsAndStopsTheirTimers() {
+        val essential = Quest(id = "essential", title = "Essential", isRunning = true)
+        val optional = Quest(id = "optional", title = "Optional", isEssentialForLowEnergy = false)
+        val completed = Quest(id = "completed", title = "Completed", isCompleted = true)
+        val alreadyPaused = Quest(id = "paused", title = "Paused", isPausedToday = true)
+
+        val updated = pauseRemainingQuests(listOf(essential, optional, completed, alreadyPaused))
+
+        assertTrue(updated[0].isPausedToday)
+        assertFalse(updated[0].isRunning)
+        assertTrue(updated[1].isPausedToday)
+        assertFalse(updated[2].isPausedToday)
+        assertTrue(updated[3].isPausedToday)
     }
 
     @Test
@@ -257,11 +282,14 @@ class PipboyLogicTest {
         assertEquals(PipboyTab.STAT, tutorialTabForStep(0))
         assertEquals(PipboyTab.STAT, tutorialTabForStep(1))
         assertEquals(PipboyTab.STAT, tutorialTabForStep(2))
-        assertEquals(PipboyTab.STAT, tutorialTabForStep(3))
-        assertEquals(PipboyTab.QUESTS, tutorialTabForStep(4))
-        assertEquals(PipboyTab.DATA, tutorialTabForStep(5))
-        assertEquals(PipboyTab.ITEMS, tutorialTabForStep(6))
-        assertEquals(PipboyTab.SETTINGS, tutorialTabForStep(7))
+        assertEquals(PipboyTab.FOCUS, tutorialTabForStep(3))
+        assertEquals(PipboyTab.FOCUS, tutorialTabForStep(4))
+        assertEquals(PipboyTab.QUESTS, tutorialTabForStep(5))
+        assertEquals(PipboyTab.QUESTS, tutorialTabForStep(6))
+        assertEquals(PipboyTab.DATA, tutorialTabForStep(7))
+        assertEquals(PipboyTab.ITEMS, tutorialTabForStep(8))
+        assertEquals(PipboyTab.STAT, tutorialTabForStep(9))
+        assertEquals(PipboyTab.STAT, tutorialTabForStep(10))
     }
 
     @Test
@@ -269,12 +297,16 @@ class PipboyLogicTest {
         val german = PipboyStrings(isEnglish = false)
         val english = PipboyStrings(isEnglish = true)
 
-        assertTrue(german.tutorialBody(2).contains("REAKTOR-MODUS"))
-        assertTrue(german.tutorialBody(3).contains("S.P.E.C.I.A.L."))
-        assertTrue(german.tutorialBody(4).contains("QUESTS"))
-        assertTrue(english.tutorialBody(2).contains("REACTOR MODE"))
-        assertTrue(english.tutorialBody(3).contains("S.P.E.C.I.A.L."))
-        assertTrue(english.tutorialBody(4).contains("QUESTS"))
+        assertTrue(german.tutorialBody(3).contains("REAKTOR-FOKUS-TIMER"))
+        assertTrue(german.tutorialBody(4).contains("S.P.E.C.I.A.L."))
+        assertTrue(german.tutorialBody(5).contains("TAGESPLANER"))
+        assertTrue(german.tutorialBody(9).contains("EINSTELLUNGEN"))
+        assertTrue(german.tutorialBody(10).contains("LOSLEGEN"))
+        assertTrue(english.tutorialBody(3).contains("REACTOR TIMER"))
+        assertTrue(english.tutorialBody(4).contains("S.P.E.C.I.A.L."))
+        assertTrue(english.tutorialBody(5).contains("DAY PLANNER"))
+        assertTrue(english.tutorialBody(9).contains("SETTINGS"))
+        assertTrue(english.tutorialBody(10).contains("READY"))
     }
 
     @Test

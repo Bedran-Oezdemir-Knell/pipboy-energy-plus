@@ -4,18 +4,21 @@ import java.util.UUID
 
 enum class PipboyTab(val label: String, val code: String) {
     STAT("STAT", "STATUS & HP"),
+    FOCUS("FOKUS", "FOKUS & SKILLS"),
     QUESTS("QUESTS", "TAGESPLANER"),
     DATA("DATA", "LOGBUCH"),
-    ITEMS("ITEMS", "SELF-CARE"),
-    SETTINGS("SETT", "EINSTELLUNGEN")
+    ITEMS("ITEMS", "SELF-CARE")
 }
 
-fun tutorialTabForStep(step: Int): PipboyTab = when (step.coerceIn(0, 7)) {
-    0, 1, 2, 3 -> PipboyTab.STAT
-    4 -> PipboyTab.QUESTS
-    5 -> PipboyTab.DATA
-    6 -> PipboyTab.ITEMS
-    else -> PipboyTab.SETTINGS
+const val TUTORIAL_STEP_COUNT = 11
+
+fun tutorialTabForStep(step: Int): PipboyTab = when (step.coerceIn(0, TUTORIAL_STEP_COUNT - 1)) {
+    0, 1, 2, 9, 10 -> PipboyTab.STAT
+    3, 4 -> PipboyTab.FOCUS
+    5, 6 -> PipboyTab.QUESTS
+    7 -> PipboyTab.DATA
+    8 -> PipboyTab.ITEMS
+    else -> PipboyTab.STAT
 }
 
 enum class QuestCategory(val displayNameDe: String, val displayNameEn: String, val baseMultiplier: Float) {
@@ -88,12 +91,6 @@ fun QuestCategory.specialAttribute(): SpecialAttribute = when (this) {
     QuestCategory.HOUSEHOLD -> SpecialAttribute.STR
     QuestCategory.WORK -> SpecialAttribute.INT
     QuestCategory.SOCIAL -> SpecialAttribute.CHA
-}
-
-enum class StaticNoiseLevel {
-    OFF,
-    QUIET,
-    MEDIUM
 }
 
 enum class PerkCondition {

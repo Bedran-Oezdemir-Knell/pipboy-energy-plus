@@ -6,7 +6,6 @@ import com.example.pipboyenergy.data.model.JournalEntry
 import com.example.pipboyenergy.data.model.AttributeXp
 import com.example.pipboyenergy.data.model.MicroStep
 import com.example.pipboyenergy.data.model.MoodLog
-import com.example.pipboyenergy.data.model.StaticNoiseLevel
 import com.example.pipboyenergy.data.model.PlannerDay
 import com.example.pipboyenergy.data.model.Quest
 import com.example.pipboyenergy.data.model.QuestCategory
@@ -34,7 +33,6 @@ class PipboyRepository(context: Context) {
         private const val KEY_AP_CURRENT = "key_ap_current"
         private const val KEY_AP_MAX = "key_ap_max"
         private const val KEY_XP = "key_xp"
-        private const val KEY_LEVEL = "key_level"
         private const val KEY_CAPS = "key_caps"
         private const val KEY_USER_NAME = "key_user_name"
         private const val KEY_VAULT_NUMBER = "key_vault_number"
@@ -57,7 +55,6 @@ class PipboyRepository(context: Context) {
         private const val KEY_OVERSEER_18 = "key_overseer_18"
         private const val KEY_ATTRIBUTE_XP = "key_attribute_xp"
         private const val KEY_UNLOCKED_PERKS = "key_unlocked_perks"
-        private const val KEY_STATIC_NOISE_LEVEL = "key_static_noise_level"
         private const val KEY_LOG_LOCK_ENABLED = "key_log_lock_enabled"
         private const val KEY_LAST_SEEN_VERSION_CODE = "key_last_seen_version_code"
         private const val KEY_HAS_COMPLETED_TUTORIAL = "key_has_completed_tutorial"
@@ -101,7 +98,6 @@ class PipboyRepository(context: Context) {
             root.put("unlocked_perk_ids", JSONArray().apply {
                 unlockedPerkIds.sorted().forEach(::put)
             })
-            root.put("static_noise_level", staticNoiseLevel.name)
             root.toString(2)
         } catch (e: Exception) {
             "{}"
@@ -114,7 +110,6 @@ class PipboyRepository(context: Context) {
             userName = root.optString("user_name", userName)
             vaultNumber = root.optString("vault_number", vaultNumber)
             caps = root.optInt("caps", caps)
-            level = root.optInt("level", level)
             xp = root.optInt("xp", xp)
             currentHp = root.optInt("current_hp", currentHp)
             maxHp = root.optInt("max_hp", maxHp)
@@ -140,10 +135,6 @@ class PipboyRepository(context: Context) {
                         perkArray.optString(index).takeIf(String::isNotBlank)?.let(::add)
                     }
                 }
-            }
-            root.optString("static_noise_level").takeIf(String::isNotBlank)?.let { storedLevel ->
-                staticNoiseLevel = StaticNoiseLevel.entries.firstOrNull { it.name == storedLevel }
-                    ?: StaticNoiseLevel.OFF
             }
             true
         } catch (e: Exception) {
@@ -233,12 +224,11 @@ class PipboyRepository(context: Context) {
         set(value) = prefs.edit().putInt(KEY_AP_MAX, value).apply()
 
     var xp: Int
-        get() = prefs.getInt(KEY_XP, 0)
-        set(value) = prefs.edit().putInt(KEY_XP, value).apply()
+        get() = prefs.getInt(KEY_XP, 0).coerceAtLeast(0)
+        set(value) = prefs.edit().putInt(KEY_XP, value.coerceAtLeast(0)).apply()
 
-    var level: Int
-        get() = prefs.getInt(KEY_LEVEL, 1)
-        set(value) = prefs.edit().putInt(KEY_LEVEL, value).apply()
+    val level: Int
+        get() = (xp / 100) + 1
 
     var caps: Int
         get() = prefs.getInt(KEY_CAPS, 50)
@@ -271,14 +261,6 @@ class PipboyRepository(context: Context) {
     var unlockedPerkIds: Set<String>
         get() = prefs.getStringSet(KEY_UNLOCKED_PERKS, emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_UNLOCKED_PERKS, value.toSet()).apply()
-
-    var staticNoiseLevel: StaticNoiseLevel
-        get() = try {
-            StaticNoiseLevel.valueOf(prefs.getString(KEY_STATIC_NOISE_LEVEL, StaticNoiseLevel.OFF.name) ?: StaticNoiseLevel.OFF.name)
-        } catch (_: IllegalArgumentException) {
-            StaticNoiseLevel.OFF
-        }
-        set(value) = prefs.edit().putString(KEY_STATIC_NOISE_LEVEL, value.name).apply()
 
     var logLockEnabled: Boolean
         get() = prefs.getBoolean(KEY_LOG_LOCK_ENABLED, false)

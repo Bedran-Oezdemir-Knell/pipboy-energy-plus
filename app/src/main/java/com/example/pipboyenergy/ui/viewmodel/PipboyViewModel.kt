@@ -12,7 +12,6 @@ import com.example.pipboyenergy.data.model.MoodLog
 import com.example.pipboyenergy.data.model.Perk
 import com.example.pipboyenergy.data.model.PerkCondition
 import com.example.pipboyenergy.data.model.PlannerDay
-import com.example.pipboyenergy.data.model.StaticNoiseLevel
 import com.example.pipboyenergy.data.model.SpecialAttribute
 import com.example.pipboyenergy.data.model.PipboyTab
 import com.example.pipboyenergy.data.model.Quest
@@ -27,6 +26,7 @@ import com.example.pipboyenergy.data.model.reactorXpBonus
 import com.example.pipboyenergy.data.model.refundQuestAttributeXp
 import com.example.pipboyenergy.data.model.specialAttribute
 import com.example.pipboyenergy.data.model.tutorialTabForStep
+import com.example.pipboyenergy.data.model.TUTORIAL_STEP_COUNT
 import com.example.pipboyenergy.data.repository.PipboyRepository
 import com.example.pipboyenergy.ui.theme.PipboyThemeStyle
 import kotlinx.coroutines.Job
@@ -53,7 +53,6 @@ data class PipboyUiState(
     val tutorialStep: Int = 0,
     val hasCompletedTutorial: Boolean = false,
     val logLockEnabled: Boolean = false,
-    val staticNoiseLevel: StaticNoiseLevel = StaticNoiseLevel.OFF,
     val arschtrittEnabled: Boolean = false,
     val overseerSlot10: Boolean = true,
     val overseerSlot15: Boolean = true,
@@ -72,14 +71,15 @@ data class PipboyUiState(
     val xp: Int = 0,
     val attributeXp: AttributeXp = AttributeXp(),
     val perks: List<Perk> = buildPerkList(emptySet()),
-    val level: Int = 1,
     val caps: Int = 50,
     val quests: List<Quest> = emptyList(),
     val survivalHabits: List<SurvivalHabit> = emptyList(),
     val moodLogs: List<MoodLog> = emptyList(),
     val journalEntries: List<JournalEntry> = emptyList(),
     val rewards: List<SelfCareReward> = emptyList()
-)
+) {
+    val level: Int get() = (xp.coerceAtLeast(0) / 100) + 1
+}
 
 internal fun PipboyUiState.startTutorial(): PipboyUiState =
     copy(
@@ -87,6 +87,15 @@ internal fun PipboyUiState.startTutorial(): PipboyUiState =
         tutorialStep = 0,
         selectedTab = tutorialTabForStep(0)
     )
+
+internal fun pauseRemainingQuests(quests: List<Quest>): List<Quest> =
+    quests.map { quest ->
+        if (!quest.isCompleted && !quest.isPausedToday) {
+            quest.copy(isPausedToday = true, isRunning = false)
+        } else {
+            quest
+        }
+    }
 
 class PipboyViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -103,13 +112,15 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun startBackgroundTickerIfNeeded() {
         if (backgroundTimerJob?.isActive == true) return
+        if (
+            _uiState.value.quests.none { it.isRunning } &&
+            _uiState.value.rewards.none { it.isTimerRunning }
+        ) return
         backgroundTimerJob = viewModelScope.launch {
             while (true) {
                 delay(1000L)
                 val hasRunningQuests = _uiState.value.quests.any { it.isRunning }
                 val hasRunningRewards = _uiState.value.rewards.any { it.isTimerRunning }
-
-                checkArschtrittReminder()
 
                 if (hasRunningQuests || hasRunningRewards) {
                     var alarmTriggered = false
@@ -150,12 +161,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                             isAlarmActive = if (alarmTriggered) true else it.isAlarmActive
                         )
                     }
-                } else {
-                    // Even if no timers are running, check arschtritt periodically
-                    if (!_uiState.value.arschtrittEnabled) {
-                        break
-                    }
-                }
+                } else break
             }
             backgroundTimerJob = null
         }
@@ -235,13 +241,11 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                 xp = repository.xp,
                 attributeXp = repository.attributeXp,
                 perks = buildPerkList(repository.unlockedPerkIds),
-                staticNoiseLevel = repository.staticNoiseLevel,
                 logLockEnabled = repository.logLockEnabled,
                 showWhatsNew = showWhatsNew,
                 showTutorial = !repository.hasCompletedTutorial,
                 tutorialStep = 0,
                 hasCompletedTutorial = repository.hasCompletedTutorial,
-                level = repository.level,
                 caps = repository.caps,
                 quests = loadedQuests,
                 survivalHabits = repository.loadSurvivalHabits(),
@@ -309,30 +313,20 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun pauseAllRemainingQuestsForToday() {
-        val updated = _uiState.value.quests.map { q ->
-            if (!q.isCompleted && !q.isEssentialForLowEnergy && !q.isPausedToday) {
-                q.copy(isPausedToday = true, isRunning = false)
-            } else q
-        }
+        val updated = pauseRemainingQuests(_uiState.value.quests)
         repository.saveQuests(updated)
         _uiState.update { it.copy(quests = updated) }
     }
 
     fun addXpAndCaps(earnedXp: Int, earnedCaps: Int) {
         val reactorBonus = if (earnedXp > 0) _uiState.value.attributeXp.reactorXpBonus() else 0
-        val newXp = _uiState.value.xp + earnedXp + reactorBonus
+        val newXp = (_uiState.value.xp + earnedXp + reactorBonus).coerceAtLeast(0)
         val newCaps = _uiState.value.caps + earnedCaps
         val newLevel = (newXp / 100) + 1
         repository.xp = newXp
         repository.caps = newCaps
-        repository.level = newLevel
-        _uiState.update { it.copy(xp = newXp, caps = newCaps, level = newLevel) }
+        _uiState.update { it.copy(xp = newXp, caps = newCaps) }
         if (newLevel >= 5) unlockPerksFor(PerkCondition.LEVEL_FIVE_REACHED)
-    }
-
-    fun updateStaticNoiseLevel(level: StaticNoiseLevel) {
-        repository.staticNoiseLevel = level
-        _uiState.update { it.copy(staticNoiseLevel = level) }
     }
 
     fun toggleLogLock() {
@@ -481,7 +475,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
 
     fun nextTutorialStep() {
         val nextStep = _uiState.value.tutorialStep + 1
-        if (nextStep >= 8) {
+        if (nextStep >= TUTORIAL_STEP_COUNT) {
             completeOrSkipTutorial()
             return
         }
@@ -553,20 +547,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         startBackgroundTickerIfNeeded()
     }
 
-    fun stopQuestTimer(questId: String) {
-        val updated = _uiState.value.quests.map { q ->
-            if (q.id == questId && q.isRunning) {
-                val currentElapsed = q.elapsedSeconds
-                q.copy(
-                    isRunning = false,
-                    startTimeMillis = 0L,
-                    baseElapsedSeconds = currentElapsed
-                )
-            } else q
-        }
-        repository.saveQuests(updated)
-        _uiState.update { it.copy(quests = updated) }
-    }
+    fun stopQuestTimer(questId: String) = pauseQuestTimer(questId)
 
     fun pauseQuestTimer(questId: String) {
         val updated = _uiState.value.quests.map { q ->
@@ -652,7 +633,6 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         repository.currentHp = newHp
         repository.xp = newXp
         repository.caps = newCaps
-        repository.level = newLevel
         repository.attributeXp = newAttributeXp
 
         _uiState.update {
@@ -662,7 +642,6 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                 xp = newXp,
                 attributeXp = newAttributeXp,
                 caps = newCaps,
-                level = newLevel
             )
         }
         unlockPerksFor(PerkCondition.QUEST_COMPLETED)

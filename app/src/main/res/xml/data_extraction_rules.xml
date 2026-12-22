@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <include domain="sharedpref" path="pipboy_planner_prefs.xml"/>
+        <exclude domain="sharedpref" path="."/>
     </cloud-backup>
     <device-to-device-backup>
-        <include domain="sharedpref" path="pipboy_planner_prefs.xml"/>
+        <exclude domain="sharedpref" path="."/>
     </device-to-device-backup>
 </data-extraction-rules>

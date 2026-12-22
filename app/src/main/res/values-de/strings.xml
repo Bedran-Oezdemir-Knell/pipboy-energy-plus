@@ -8,4 +8,9 @@
     <string name="quick_tile_hp_format">LP %1$d</string>
     <string name="quick_tile_status_low_energy">Schutzmodus</string>
     <string name="quick_tile_status_ready">Bereit</string>
+
+    <string name="notification_channel_name">Quest-Erinnerungen</string>
+    <string name="notification_title">QUEST-ERINNERUNG</string>
+    <string name="notification_open_quests_singular">Du hast noch %1$d offene Quest zu erfüllen.</string>
+    <string name="notification_open_quests_plural">Du hast noch %1$d offene Quests zu erfüllen.</string>
 </resources>

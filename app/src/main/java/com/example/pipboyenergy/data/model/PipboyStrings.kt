@@ -45,7 +45,7 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     // Quests Screen
     val weeklyPlanner: String get() = if (isEnglish) "> WEEKLY PLANNER:" else "> WOCHENTAGS-PLANER:"
     val allDays: String get() = if (isEnglish) "ALL DAYS" else "ALLE TAGE"
-    val allCategories: String get() = if (isEnglish) "ALL CAT." else "ALLE KAT."
+    val allCategories: String get() = if (isEnglish) "ALL CATEGORIES" else "ALLE KATEGORIEN"
     val household: String get() = if (isEnglish) "HOUSEHOLD" else "HAUSHALT"
     val work: String get() = if (isEnglish) "WORK" else "ARBEIT"
     val social: String get() = if (isEnglish) "SOCIAL" else "SOZIALES"
@@ -72,7 +72,6 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val tutorialTitle: String get() = if (isEnglish) "> PIP-BOY 3000 FIELD GUIDE" else "> PIP-BOY-3000-FELDHANDBUCH"
     val tutorialStepLabel: String get() = if (isEnglish) "STEP" else "SCHRITT"
     val tutorialBack: String get() = if (isEnglish) "BACK" else "ZURÜCK"
-    val tutorialSkip: String get() = if (isEnglish) "SKIP" else "ÜBERSPRINGEN"
     val tutorialNext: String get() = if (isEnglish) "NEXT" else "WEITER"
     val tutorialFinish: String get() = if (isEnglish) "FINISH" else "FERTIG"
     val tutorialStart: String get() = if (isEnglish) "START TUTORIAL" else "TOUR STARTEN"
@@ -105,14 +104,14 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
             "FOKUS – S.P.E.C.I.A.L. & PERKS: Quests, Gewohnheiten und Check-ins stärken STR, INT, CHA oder END. Meilensteine schalten Perks und kleine Boni frei."
         }
         5 -> if (isEnglish) {
-            "QUESTS – DAY PLANNER: Plan tasks by day and split them into Micro-Steps. The live timer tracks effort; rating completion adjusts LP cost and fast-completion speed bonus."
-        } else {
-            "QUESTS – TAGESPLANER: Plane Aufgaben nach Tagen und teile sie in Micro-Steps. Der Live-Timer misst die Zeit; die Anstrengungs-Bewertung beeinflusst LP-Kosten und Tempo-Bonus."
-        }
-        6 -> if (isEnglish) {
             "QUESTS – RANDOM QUEST & MOVE ASIDE: Draw a random quest for 5 Caps, or gently move one or all remaining quests to tomorrow."
         } else {
             "QUESTS – ZUFALLS-QUEST & SANFTES VERSCHIEBEN: Würfle eine Zufalls-Quest für 5 Kronkorken oder verschiebe einzelne bzw. alle offenen Aufgaben auf morgen."
+        }
+        6 -> if (isEnglish) {
+            "QUESTS – DAY PLANNER: Plan tasks by day and split them into Micro-Steps. The live timer tracks effort; rating completion adjusts LP cost and fast-completion speed bonus."
+        } else {
+            "QUESTS – TAGESPLANER: Plane Aufgaben nach Tagen und teile sie in Micro-Steps. Der Live-Timer misst die Zeit; die Anstrengungs-Bewertung beeinflusst LP-Kosten und Tempo-Bonus."
         }
         7 -> if (isEnglish) {
             "DATA – MOOD & JOURNAL: Record mood, thoughts, and energy patterns. The optional log lock protects private entries."
@@ -125,9 +124,9 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
             "ITEMS – PFLEGE & BELOHNUNG: Überlebens-Gewohnheiten können LP/HP regenerieren. Nutze Atem- oder Erdungs-Hilfe bei Überforderung und tausche Kronkorken gegen Belohnungen."
         }
         9 -> if (isEnglish) {
-            "SETTINGS – PERSONALIZE SAFELY: Change theme, language, Overseer alerts, JSON backup/restore, and crisis hotlines. Everything stays useful without added pressure."
+            "SETTINGS – PERSONALIZE SAFELY: Change theme, language, JSON backup/restore, and crisis hotlines. Everything stays useful without added pressure."
         } else {
-            "EINSTELLUNGEN – SICHER ANPASSEN: Wechsle Farben, Sprache, Overseer-Erinnerungen, JSON-Backup/Import und Krisen-Hotlines. Alles bleibt ohne zusätzlichen Druck nutzbar."
+            "EINSTELLUNGEN – SICHER ANPASSEN: Wechsle Farben, Sprache, JSON-Backup/Import und Krisen-Hotlines. Alles bleibt ohne zusätzlichen Druck nutzbar."
         }
         10 -> if (isEnglish) {
             "YOU'RE READY: Start with the daily check-in or one tiny quest. You can restart this tour anytime from Settings."
@@ -150,13 +149,6 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val noActivityDay: String get() = if (isEnglish) "No recorded activity for this day." else "Keine Aktivitäten für diesen Tag erfasst."
     val addQuestFromHeatmap: String get() = if (isEnglish) "+ PLAN QUEST FOR THIS DAY" else "+ AUFGABE FÜR DIESEN TAG PLANEN"
     val toggleHeatmapWindow: String get() = if (isEnglish) "🗺️ TOGGLE MONTHLY HEATMAP" else "🗺️ MONATS-HEATMAP EIN-/AUSBLENDEN"
-    val arschtrittTitle: String get() = if (isEnglish) "VAULT-TEC OVERSEER PROTOCOL" else "VAULT-TEC AUFSEHER-PROTOKOLL"
-    val arschtrittDesc: String get() = if (isEnglish) "Activates 3 daily in-game reminders (at 10:00, 15:00, and 18:00) if you still have pending quests." else "Aktiviert 3 tägliche In-Game-Erinnerungen (um 10:00, 15:00 und 18:00 Uhr), falls du noch offene Quests hast."
-    val arschtrittEnable: String get() = if (isEnglish) "ENABLE OVERSEER PROTOCOL" else "AUFSEHER-PROTOKOLL AKTIVIEREN"
-    val arschtrittDisable: String get() = if (isEnglish) "DISABLE OVERSEER PROTOCOL" else "AUFSEHER-PROTOKOLL DEAKTIVIEREN"
-    val slot10Label: String get() = if (isEnglish) "10:00 AM" else "10:00 Uhr"
-    val slot15Label: String get() = if (isEnglish) "03:00 PM" else "15:00 Uhr"
-    val slot18Label: String get() = if (isEnglish) "06:00 PM" else "18:00 Uhr"
     val rescheduleGently: String get() = if (isEnglish) "🌙 MOVE TO TOMORROW" else "🌙 SANFT VERSCHIEBEN"
     val rescheduleAllRemaining: String get() = if (isEnglish) "🌙 MOVE REMAINING TO TOMORROW" else "🌙 REST AUF MORGEN"
 
@@ -179,9 +171,9 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val daily: String get() = if (isEnglish) "DAILY" else "TÄGLICH"
     val intervalLabel: String get() = if (isEnglish) "REPEAT INTERVAL:" else "WIEDERHOLUNGS-INTERVALL:"
     val everyWeek: String get() = if (isEnglish) "1x Week" else "1x Woche"
-    val every2Weeks: String get() = if (isEnglish) "Every 2 w" else "Alle 2 w"
-    val every3Weeks: String get() = if (isEnglish) "Every 3 w" else "Alle 3 w"
-    val every4Weeks: String get() = if (isEnglish) "Every 4 w" else "Alle 4 w"
+    val every2Weeks: String get() = if (isEnglish) "Every 2 Weeks" else "Alle 2 Wochen"
+    val every3Weeks: String get() = if (isEnglish) "Every 3 Weeks" else "Alle 3 Wochen"
+    val every4Weeks: String get() = if (isEnglish) "Every 4 Weeks" else "Alle 4 Wochen"
     val protectionModeStatus: String get() = if (isEnglish) "PROTECTION MODE / LOW-ENERGY STATUS:" else "SCHUTZ-MODUS / LOW-ENERGY STATUS:"
     val essentialBadge: String get() = if (isEnglish) "ESSENTIAL (Visible in Protection Mode)" else "ESSENZIELL (Bleibt im Schutz-Modus sichtbar)"
     val optionalBadge: String get() = if (isEnglish) "OPTIONAL (Hidden in Protection Mode)" else "OPTIONAL (Wird im Schutz-Modus ausgeblendet)"
@@ -221,6 +213,8 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val redeemFor: String get() = if (isEnglish) "REDEEM FOR" else "FÜR"
     val notEnoughCaps: String get() = if (isEnglish) "NOT ENOUGH CAPS" else "NICHT GENUG KRONKORKEN"
     val redeemed: String get() = if (isEnglish) "✓ REDEEMED" else "✓ EINGELÖST"
+    val completeHabit: String get() = if (isEnglish) "COMPLETE" else "ERLEDIGEN"
+    val lpHealingTitle: String get() = if (isEnglish) "LP HEALING" else "LP HEILUNG"
 
     // Add Habit / Reward Dialogs
     val newHabitTitle: String get() = if (isEnglish) "> CREATE NEW HABIT" else "> NEUE GEWOHNHEIT ERSTELLEN"
@@ -280,9 +274,9 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
 
     val hackingCancel: String get() = if (isEnglish) "CANCEL / CLOSE" else "ABBRECHEN / SCHLIESSEN"
     val hackingHowTo: String get() = if (isEnglish)
-        "Tap the 3 matching target words in the shown order. Complete the sequence to win; a wrong word resets it. You can close at any time."
+        "Decode the 3 target words using the revealed letters (~20%) and tap them in the correct order. A wrong word resets the sequence."
     else
-        "Tippe die 3 passenden Ziel-Wörter in der angezeigten Reihenfolge an. Mit der vollständigen Folge gewinnst du; ein falsches Wort setzt sie zurück. Du kannst jederzeit schließen."
+        "Entschlüssle die 3 Ziel-Wörter anhand der sichtbaren Buchstaben (ca. 20 %) und tippe sie in der richtigen Reihenfolge an. Ein falsches Wort setzt die Folge zurück."
     val hackingTimeSlow: String get() = if (isEnglish) "TIME SLOW" else "ZEITLUPE"
     val hackingScanShield: String get() = if (isEnglish) "SCANLINE SHIELD" else "SCANLINE-SCHILD"
     val hackingAutoHelp: String get() = if (isEnglish) "AUTO HELP" else "AUTO-HILFE"
@@ -411,4 +405,15 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val loginTitle: String get() = if (isEnglish) "> VAULT-TEC TERMINAL LOGIN" else "> VAULT-TEC TERMINAL LOGIN"
     val loginDesc: String get() = if (isEnglish) "Welcome to Pip-Boy 3000! Log in with your resident name, vault number, and region to start your survival system." else "Willkommen im Pip-Boy 3000! Melde dich mit deinem Bewohner-Namen, deiner Vault-Nummer und deinem Land an, um dein Überlebens-System zu starten."
     val loginButton: String get() = if (isEnglish) "INITIALIZE SYSTEM & LOGIN" else "SYSTEM INITIALISIEREN & ANMELDEN"
+
+    // Quest Reminder Notifications
+    val notificationTitle: String get() = if (isEnglish) "QUEST REMINDER" else "QUEST-ERINNERUNG"
+    val notificationChannelName: String get() = if (isEnglish) "Quest Reminders" else "Quest-Erinnerungen"
+    fun notificationText(openQuestCount: Int): String = if (isEnglish) {
+        if (openQuestCount == 1) "You still have 1 open quest to complete."
+        else "You still have $openQuestCount open quests to complete."
+    } else {
+        if (openQuestCount == 1) "Du hast noch 1 offene Quest zu erfüllen."
+        else "Du hast noch $openQuestCount offene Quests zu erfüllen."
+    }
 }

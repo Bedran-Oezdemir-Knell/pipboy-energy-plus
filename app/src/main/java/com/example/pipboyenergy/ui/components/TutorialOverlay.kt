@@ -12,11 +12,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -134,13 +139,16 @@ fun TutorialOverlay(
                     color = colors.primary,
                     fontWeight = FontWeight.Bold
                 )
-                Text(
-                    text = strings.tutorialSkip,
-                    modifier = Modifier.clickable(onClick = onSkip),
-                    style = PipboyTypography.labelSmall,
-                    color = colors.secondary,
-                    fontWeight = FontWeight.Bold
-                )
+                IconButton(
+                    onClick = onSkip,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = if (strings.isEnglish) "Close tour" else "Tour beenden",
+                        tint = colors.primary
+                    )
+                }
             }
             Text(
                 text = "${strings.tutorialStepLabel} ${step + 1} / ${com.example.pipboyenergy.data.model.TUTORIAL_STEP_COUNT}",

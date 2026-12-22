@@ -11,14 +11,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
@@ -41,7 +48,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import com.example.pipboyenergy.data.model.PipboyStrings
+import com.example.pipboyenergy.ui.components.DialogHeader
+import com.example.pipboyenergy.ui.components.FilterChip
 import com.example.pipboyenergy.ui.components.PipboyButton
 import com.example.pipboyenergy.ui.components.PipboyCard
 import com.example.pipboyenergy.ui.components.tutorialTarget
@@ -50,6 +61,7 @@ import com.example.pipboyenergy.ui.theme.PipboyThemeStyle
 import com.example.pipboyenergy.ui.theme.PipboyTypography
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     currentThemeStyle: PipboyThemeStyle,
@@ -60,15 +72,9 @@ fun SettingsScreen(
     customB: Int,
     userName: String,
     vaultNumber: String,
-    arschtrittEnabled: Boolean,
-    overseerSlot10: Boolean,
-    overseerSlot15: Boolean,
-    overseerSlot18: Boolean,
     logLockEnabled: Boolean,
     onToggleLanguage: () -> Unit,
     onToggleLogLock: () -> Unit,
-    onToggleArschtritt: () -> Unit,
-    onUpdateOverseerSlots: (Boolean, Boolean, Boolean) -> Unit,
     onUpdateCountry: (String) -> Unit,
     onSaveRgbTheme: (Int, Int, Int) -> Unit,
     onUpdateProfile: (String, String) -> Unit,
@@ -112,6 +118,8 @@ fun SettingsScreen(
         }
     }
 
+    var exportResultMessage by remember { mutableStateOf<String?>(null) }
+
     var rSlider by remember { mutableFloatStateOf(customR.toFloat()) }
     var gSlider by remember { mutableFloatStateOf(customG.toFloat()) }
     var bSlider by remember { mutableFloatStateOf(customB.toFloat()) }
@@ -123,7 +131,10 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(12.dp)
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp)
+            .navigationBarsPadding()
+            .padding(top = 8.dp, bottom = 24.dp)
             .tutorialTarget(
                 step = 9,
                 isActive = tutorialStep == 9,
@@ -132,6 +143,26 @@ fun SettingsScreen(
             ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Top Row with Close (X) Button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.semantics {
+                    contentDescription = if (isEnglish) "Close settings" else "Einstellungen schließen"
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = if (isEnglish) "Close settings" else "Einstellungen schließen",
+                    tint = pipboyColors.primary
+                )
+            }
+        }
+
         // Language Toggle Button (Deutsch / English)
         PipboyButton(
             text = strings.languageToggle,
@@ -192,63 +223,6 @@ fun SettingsScreen(
             }
         }
 
-        // Overseer Protocol Card in Settings
-        PipboyCard(
-            title = strings.arschtrittTitle,
-            badgeText = if (isEnglish) (if (arschtrittEnabled) "ACTIVE" else "OFF") else (if (arschtrittEnabled) "AKTIV" else "INAKTIV")
-        ) {
-            Text(
-                text = strings.arschtrittDesc,
-                style = PipboyTypography.bodyMedium,
-                color = pipboyColors.primary
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            PipboyButton(
-                text = if (arschtrittEnabled) strings.arschtrittDisable else strings.arschtrittEnable,
-                onClick = onToggleArschtritt,
-                modifier = Modifier.fillMaxWidth(),
-                isSecondary = arschtrittEnabled
-            )
-
-            if (arschtrittEnabled) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = if (isEnglish) "> NOTIFICATION TIME SLOTS:" else "> BENACHRICHTIGUNGS-ZEITEN:",
-                    style = PipboyTypography.labelSmall,
-                    color = pipboyColors.secondary,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        FilterChip(
-                            text = strings.slot10Label,
-                            isSelected = overseerSlot10,
-                            onClick = { onUpdateOverseerSlots(!overseerSlot10, overseerSlot15, overseerSlot18) }
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        FilterChip(
-                            text = strings.slot15Label,
-                            isSelected = overseerSlot15,
-                            onClick = { onUpdateOverseerSlots(overseerSlot10, !overseerSlot15, overseerSlot18) }
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        FilterChip(
-                            text = strings.slot18Label,
-                            isSelected = overseerSlot18,
-                            onClick = { onUpdateOverseerSlots(overseerSlot10, overseerSlot15, !overseerSlot18) }
-                        )
-                    }
-                }
-            }
-        }
-
         // Region / Country Selector Card
         PipboyCard(
             title = if (isEnglish) "REGION / COUNTRY" else "LAND / REGION",
@@ -260,9 +234,10 @@ fun SettingsScreen(
                 color = pipboyColors.primary
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
                     text = "🇩🇪 Deutschland",
@@ -451,14 +426,8 @@ fun SettingsScreen(
             PipboyButton(
                 text = strings.exportJsonButton,
                 onClick = {
-                    val json = onExportBackup()
-                    val sendIntent = Intent().apply {
-                        action = Intent.ACTION_SEND
-                        putExtra(Intent.EXTRA_TEXT, json)
-                        type = "text/plain"
-                    }
-                    val shareIntent = Intent.createChooser(sendIntent, null)
-                    context.startActivity(shareIntent)
+                    val message = onExportBackup()
+                    exportResultMessage = message
                 },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -583,11 +552,10 @@ fun SettingsScreen(
                     .padding(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = strings.importSuccessTitle,
-                        style = PipboyTypography.titleMedium,
-                        color = pipboyColors.primary,
-                        fontWeight = FontWeight.Bold
+                    DialogHeader(
+                        title = strings.importSuccessTitle,
+                        onClose = { showImportConfirmDialog = false },
+                        isEnglish = isEnglish
                     )
                     Text(
                         text = String.format(Locale.getDefault(), strings.importSuccessMessage, q, m, j),
@@ -608,12 +576,45 @@ fun SettingsScreen(
                             text = strings.save,
                             onClick = {
                                 if (importJsonData != null) {
-                                    onImportBackup(importJsonData!!)
+                                    val success = onImportBackup(importJsonData!!)
+                                    if (!success) {
+                                        showInvalidJsonDialog = true
+                                    }
                                 }
                                 showImportConfirmDialog = false
                             }
                         )
                     }
+                }
+            }
+        }
+    }
+
+    if (exportResultMessage != null) {
+        Dialog(onDismissRequest = { exportResultMessage = null }) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(pipboyColors.surface)
+                    .border(2.dp, pipboyColors.primary)
+                    .padding(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DialogHeader(
+                        title = if (isEnglish) "BACKUP EXPORT" else "BACKUP EXPORT",
+                        onClose = { exportResultMessage = null },
+                        isEnglish = isEnglish
+                    )
+                    Text(
+                        text = exportResultMessage!!,
+                        style = PipboyTypography.bodyMedium,
+                        color = pipboyColors.primary
+                    )
+                    PipboyButton(
+                        text = strings.save,
+                        onClick = { exportResultMessage = null },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -629,12 +630,29 @@ fun SettingsScreen(
                     .padding(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = strings.invalidJsonFormat,
-                        style = PipboyTypography.titleMedium,
-                        color = pipboyColors.warning,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.invalidJsonFormat,
+                            style = PipboyTypography.titleMedium,
+                            color = pipboyColors.warning,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { showInvalidJsonDialog = false },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = if (isEnglish) "Close" else "Schließen",
+                                tint = pipboyColors.warning
+                            )
+                        }
+                    }
                     PipboyButton(
                         text = strings.cancel,
                         onClick = { showInvalidJsonDialog = false },

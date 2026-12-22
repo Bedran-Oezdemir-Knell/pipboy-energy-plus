@@ -39,6 +39,7 @@ import androidx.compose.ui.window.Dialog
 import com.example.pipboyenergy.data.model.PipboyStrings
 import com.example.pipboyenergy.data.model.SelfCareReward
 import com.example.pipboyenergy.data.model.SurvivalHabit
+import com.example.pipboyenergy.ui.components.DialogHeader
 import com.example.pipboyenergy.ui.components.PipboyButton
 import com.example.pipboyenergy.ui.components.PipboyCard
 import com.example.pipboyenergy.ui.components.PipboyProgressBar
@@ -48,6 +49,54 @@ import com.example.pipboyenergy.ui.theme.LocalPipboyColors
 import com.example.pipboyenergy.ui.theme.PipboyTypography
 import kotlinx.coroutines.delay
 import java.util.Locale
+
+private fun localizedSurvivalHabitTitle(habit: SurvivalHabit, isEnglish: Boolean): String = when (habit.id) {
+    "default-habit-water" -> if (isEnglish) "Drink 1 glass of water (+10 LP)" else "1 Glas Wasser trinken (+10 LP)"
+    "default-habit-air" -> if (isEnglish) "Open window & breathe 3 times (+10 LP)" else "Fenster öffnen & 3x tief atmen (+10 LP)"
+    "default-habit-cold" -> if (isEnglish) "Refresh face with cold water (+15 LP)" else "Gesicht mit kaltem Wasser erfrischen (+15 LP)"
+    else -> when (habit.title) {
+        "1 Glas Wasser trinken (+10 LP)" -> if (isEnglish) "Drink 1 glass of water (+10 LP)" else habit.title
+        "Fenster öffnen & 3x tief atmen (+10 LP)" -> if (isEnglish) "Open window & breathe 3 times (+10 LP)" else habit.title
+        "Gesicht mit kaltem Wasser erfrischen (+15 LP)" -> if (isEnglish) "Refresh face with cold water (+15 LP)" else habit.title
+        else -> habit.title
+    }
+}
+
+private fun localizedSurvivalHabitDescription(habit: SurvivalHabit, isEnglish: Boolean): String = when (habit.id) {
+    "default-habit-water" -> if (isEnglish) "Rehydrate your body and restore your energy." else "Körper rehydrieren - bringt deine Lebensgeister zurück."
+    "default-habit-air" -> if (isEnglish) "Fresh air supplies your brain with oxygen." else "Frische Luft versorgt dein Gehirn mit Sauerstoff."
+    "default-habit-cold" -> if (isEnglish) "Activates the parasympathetic system and reduces stress." else "Aktiviert den Parasympathikus & reduziert Stress."
+    else -> when (habit.description) {
+        "Körper rehydrieren - bringt deine Lebensgeister zurück." -> if (isEnglish) "Rehydrate your body and restore your energy." else habit.description
+        "Frische Luft versorgt dein Gehirn mit Sauerstoff." -> if (isEnglish) "Fresh air supplies your brain with oxygen." else habit.description
+        "Aktiviert den Parasympathikus & reduziert Stress." -> if (isEnglish) "Activates the parasympathetic system and reduces stress." else habit.description
+        else -> habit.description
+    }
+}
+
+private fun localizedRewardTitle(reward: SelfCareReward, isEnglish: Boolean): String = when (reward.id) {
+    "default-reward-rest" -> if (isEnglish) "15 minutes of guilt-free doing nothing" else "15 Minuten folgenfreies Nichtstun"
+    "default-reward-drink" -> if (isEnglish) "Enjoy your favorite tea or coffee" else "Lieblings-Tee / Kaffee genießen"
+    "default-reward-series" -> if (isEnglish) "Watch a favorite series or YouTube video" else "Lieblings-Serie / YouTube Video schauen"
+    else -> when (reward.title) {
+        "15 Minuten folgenfreies Nichtstun" -> if (isEnglish) "15 minutes of guilt-free doing nothing" else reward.title
+        "Lieblings-Tee / Kaffee genießen" -> if (isEnglish) "Enjoy your favorite tea or coffee" else reward.title
+        "Lieblings-Serie / YouTube Video schauen" -> if (isEnglish) "Watch a favorite series or YouTube video" else reward.title
+        else -> reward.title
+    }
+}
+
+private fun localizedRewardDescription(reward: SelfCareReward, isEnglish: Boolean): String = when (reward.id) {
+    "default-reward-rest" -> if (isEnglish) "Lie down and relax without guilt." else "Leg dich hin und entspanne ohne schlechtes Gewissen."
+    "default-reward-drink" -> if (isEnglish) "Enjoy a warm feel-good drink." else "Gönne dir ein warmes Wohlfühl-Getränk."
+    "default-reward-series" -> if (isEnglish) "Watch one episode completely relaxed." else "1 Folge vollkommen entspannt anschauen."
+    else -> when (reward.description) {
+        "Leg dich hin und entspanne ohne schlechtes Gewissen." -> if (isEnglish) "Lie down and relax without guilt." else reward.description
+        "Gönne dir ein warmes Wohlfühl-Getränk." -> if (isEnglish) "Enjoy a warm feel-good drink." else reward.description
+        "1 Folge vollkommen entspannt anschauen." -> if (isEnglish) "Watch one episode completely relaxed." else reward.description
+        else -> reward.description
+    }
+}
 
 @Composable
 fun ItemsScreen(
@@ -186,13 +235,13 @@ fun ItemsScreen(
                         val cardColor = if (habit.isCompleted) pipboyColors.textDim else pipboyColors.primary
 
                         PipboyCard(
-                            title = habit.title,
+                            title = localizedSurvivalHabitTitle(habit, isEnglish),
                             badgeText = "+${habit.lpRestoration} LP",
                             borderColor = cardColor
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(
-                                    text = habit.description,
+                                    text = localizedSurvivalHabitDescription(habit, isEnglish),
                                     style = PipboyTypography.bodyMedium,
                                     color = cardColor,
                                     textDecoration = if (habit.isCompleted) TextDecoration.LineThrough else TextDecoration.None
@@ -214,7 +263,7 @@ fun ItemsScreen(
                                     )
 
                                     PipboyButton(
-                                        text = if (habit.isCompleted) "✓ (${habit.lpRestoration} LP)" else "ERLEDIGEN (+${habit.lpRestoration} LP)",
+                                        text = if (habit.isCompleted) "✓ (${habit.lpRestoration} LP)" else "${strings.completeHabit} (+${habit.lpRestoration} LP)",
                                         onClick = { onToggleSurvivalHabit(habit) },
                                         isSecondary = habit.isCompleted
                                     )
@@ -357,7 +406,7 @@ fun ItemsScreen(
                             val progress = (remainingSecs.toFloat() / totalSecs.toFloat()).coerceIn(0f, 1f)
 
                             PipboyCard(
-                                title = "⏱️ ${reward.title}",
+                                title = "⏱️ ${localizedRewardTitle(reward, isEnglish)}",
                                 badgeText = if (isEnglish) (if (remainingSecs > 0L) "RUNNING" else "EXPIRED") else (if (remainingSecs > 0L) "LÄUFT" else "ABGELAUFEN"),
                                 borderColor = if (remainingSecs > 0L) pipboyColors.primary else pipboyColors.warning
                             ) {
@@ -398,13 +447,13 @@ fun ItemsScreen(
                         val cardTextColor = if (reward.isClaimed) pipboyColors.textDim else pipboyColors.primary
 
                         PipboyCard(
-                            title = reward.title,
+                            title = localizedRewardTitle(reward, isEnglish),
                             badgeText = "${reward.costCaps} ${strings.capsUnit} | ⏱️ ${reward.durationMinutes} MIN",
                             borderColor = cardTextColor
                         ) {
                             if (reward.description.isNotEmpty()) {
                                 Text(
-                                    text = reward.description,
+                                    text = localizedRewardDescription(reward, isEnglish),
                                     style = PipboyTypography.bodyMedium,
                                     color = cardTextColor
                                 )
@@ -412,7 +461,7 @@ fun ItemsScreen(
                             }
 
                             Text(
-                                text = "${strings.rewardDuration} ${reward.durationMinutes} Minuten",
+                                text = "${strings.rewardDuration} ${reward.durationMinutes} ${if (isEnglish) "minutes" else "Minuten"}",
                                 style = PipboyTypography.labelSmall,
                                 color = cardTextColor,
                                 fontWeight = FontWeight.Bold
@@ -679,6 +728,7 @@ fun LpRegenerationDialog(
     onConfirmRegen: (Int) -> Unit
 ) {
     val pipboyColors = LocalPipboyColors.current
+    val strings = PipboyStrings(isEnglish)
     var selectedLp by remember { mutableIntStateOf(20) }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -690,11 +740,10 @@ fun LpRegenerationDialog(
                 .padding(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "> $toolName - LP HEILUNG",
-                    style = PipboyTypography.titleMedium,
-                    color = pipboyColors.primary,
-                    fontWeight = FontWeight.Bold
+                DialogHeader(
+                    title = "> $toolName - ${strings.lpHealingTitle}",
+                    onClose = onDismiss,
+                    isEnglish = isEnglish
                 )
 
                 Text(
@@ -774,11 +823,10 @@ fun AddSurvivalHabitDialog(
                 .padding(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = strings.newHabitTitle,
-                    style = PipboyTypography.titleMedium,
-                    color = pipboyColors.primary,
-                    fontWeight = FontWeight.Bold
+                DialogHeader(
+                    title = strings.newHabitTitle,
+                    onClose = onDismiss,
+                    isEnglish = strings.isEnglish
                 )
 
                 OutlinedTextField(
@@ -871,11 +919,10 @@ fun AddRewardDialog(
                 .padding(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = strings.newRewardTitle,
-                    style = PipboyTypography.titleMedium,
-                    color = pipboyColors.primary,
-                    fontWeight = FontWeight.Bold
+                DialogHeader(
+                    title = strings.newRewardTitle,
+                    onClose = onDismiss,
+                    isEnglish = strings.isEnglish
                 )
 
                 OutlinedTextField(
@@ -928,7 +975,7 @@ fun AddRewardDialog(
                 ) {
                     Text(
                         text = if (strings.isEnglish)
-                            "AUTOMATIC COST: $calculatedCost CAPS ($durationMins Min)"
+                            "AUTOMATIC COST: $calculatedCost Caps ($durationMins Min)"
                         else
                             "AUTOMATISCHE KOSTEN: $calculatedCost KRONKORKEN ($durationMins Min)",
                         style = PipboyTypography.labelSmall,

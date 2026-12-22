@@ -54,10 +54,6 @@ data class PipboyUiState(
     val tutorialStep: Int = 0,
     val hasCompletedTutorial: Boolean = false,
     val logLockEnabled: Boolean = false,
-    val arschtrittEnabled: Boolean = false,
-    val overseerSlot10: Boolean = true,
-    val overseerSlot15: Boolean = true,
-    val overseerSlot18: Boolean = true,
     val customR: Int = 0,
     val customG: Int = 255,
     val customB: Int = 102,
@@ -175,32 +171,6 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         if (attributeXp.levelFor(SpecialAttribute.END) >= 3) unlockPerksFor(PerkCondition.END_LEVEL_THREE)
     }
 
-    private fun checkArschtrittReminder() {
-        if (!_uiState.value.arschtrittEnabled) return
-
-        val calendar = java.util.Calendar.getInstance()
-        val hour = calendar.get(java.util.Calendar.HOUR_OF_DAY)
-        val minute = calendar.get(java.util.Calendar.MINUTE)
-
-        val targetHour = when (hour) {
-            10, 15, 18 -> hour
-            else -> return
-        }
-
-        if (minute > 15) return
-
-        val todayStr = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
-        val slotKey = "${todayStr}_$targetHour"
-
-        if (repository.lastArschtrittSlot == slotKey) return
-
-        val hasPendingQuests = _uiState.value.quests.any { !it.isCompleted }
-        if (hasPendingQuests) {
-            repository.lastArschtrittSlot = slotKey
-            _uiState.update { it.copy(isAlarmActive = true) }
-        }
-    }
-
     private fun loadDataFromRepository() {
         val todayStr = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
         val checkinNeeded = (repository.lastLoginDate != todayStr && repository.isLoggedIn)
@@ -224,10 +194,6 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                 isEnglish = repository.isEnglish,
                 selectedCountry = repository.selectedCountry,
                 isDailyCheckinNeeded = checkinNeeded,
-                arschtrittEnabled = repository.arschtrittEnabled,
-                overseerSlot10 = repository.overseerSlot10,
-                overseerSlot15 = repository.overseerSlot15,
-                overseerSlot18 = repository.overseerSlot18,
                 customR = repository.customR,
                 customG = repository.customG,
                 customB = repository.customB,
@@ -257,52 +223,8 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         }
         unlockAttributePerks(repository.attributeXp)
 
-        com.example.pipboyenergy.worker.OverseerScheduler.updateSchedules(
-            getApplication(),
-            repository.arschtrittEnabled,
-            repository.overseerSlot10,
-            repository.overseerSlot15,
-            repository.overseerSlot18
-        )
-
-        checkArschtrittReminder()
+        com.example.pipboyenergy.worker.QuestReminderScheduler.updateSchedule(getApplication())
         startBackgroundTickerIfNeeded()
-    }
-
-    fun toggleArschtritt() {
-        val newState = !_uiState.value.arschtrittEnabled
-        repository.arschtrittEnabled = newState
-        _uiState.update { it.copy(arschtrittEnabled = newState) }
-        com.example.pipboyenergy.worker.OverseerScheduler.updateSchedules(
-            getApplication(),
-            newState,
-            _uiState.value.overseerSlot10,
-            _uiState.value.overseerSlot15,
-            _uiState.value.overseerSlot18
-        )
-        if (newState) {
-            startBackgroundTickerIfNeeded()
-        }
-    }
-
-    fun updateOverseerSlots(slot10: Boolean, slot15: Boolean, slot18: Boolean) {
-        repository.overseerSlot10 = slot10
-        repository.overseerSlot15 = slot15
-        repository.overseerSlot18 = slot18
-        _uiState.update {
-            it.copy(
-                overseerSlot10 = slot10,
-                overseerSlot15 = slot15,
-                overseerSlot18 = slot18
-            )
-        }
-        com.example.pipboyenergy.worker.OverseerScheduler.updateSchedules(
-            getApplication(),
-            _uiState.value.arschtrittEnabled,
-            slot10,
-            slot15,
-            slot18
-        )
     }
 
     fun pauseQuestForToday(questId: String) {
@@ -463,7 +385,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(caps = updatedCaps) }
     }
 
-    fun exportBackupJson(): String = repository.exportToJson()
+    fun exportBackupJson(): String = repository.exportBackupToFile(getApplication())
 
     fun saveRgbThemeOnly(r: Int, g: Int, b: Int) {
         val isStandardGreen = r == 0 && g == 255 && b == 102

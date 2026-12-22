@@ -1,3 +1,4 @@
+@file:OptIn(ExperimentalLayoutApi::class)
 package com.example.pipboyenergy.ui.screens
 
 import androidx.compose.foundation.background
@@ -7,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +40,8 @@ import com.example.pipboyenergy.data.model.PipboyStrings
 import com.example.pipboyenergy.data.model.SpecialAttribute
 import com.example.pipboyenergy.data.model.endRegenerationBonus
 import com.example.pipboyenergy.data.model.reactorXpBonus
+import com.example.pipboyenergy.ui.components.DialogHeader
+import com.example.pipboyenergy.ui.components.FilterChip
 import com.example.pipboyenergy.ui.components.PipboyButton
 import com.example.pipboyenergy.ui.components.PipboyCard
 import com.example.pipboyenergy.ui.components.PipboyProgressBar
@@ -46,7 +51,7 @@ import com.example.pipboyenergy.ui.theme.PipboyTypography
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun FocusScreen(
     attributeXp: AttributeXp,
@@ -250,9 +255,10 @@ fun ReactorFocusTimer(
             )
 
             if (!isRunning) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(5, 15, 25).forEach { minsPreset ->
                         FilterChip(
@@ -309,11 +315,10 @@ fun ReactorFocusTimer(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = strings.reactorManualTitle,
-                        style = PipboyTypography.titleMedium,
-                        color = colors.primary,
-                        fontWeight = FontWeight.Bold
+                    DialogHeader(
+                        title = strings.reactorManualTitle,
+                        onClose = { showManualDialog = false },
+                        isEnglish = isEnglish
                     )
                     Text(
                         text = strings.reactorManualContent,

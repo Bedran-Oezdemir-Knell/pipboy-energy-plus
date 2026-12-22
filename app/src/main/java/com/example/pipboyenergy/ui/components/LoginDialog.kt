@@ -24,11 +24,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import com.example.pipboyenergy.data.model.PipboyStrings
-import com.example.pipboyenergy.ui.screens.FilterChip
+import com.example.pipboyenergy.ui.components.FilterChip
 import com.example.pipboyenergy.ui.theme.LocalPipboyColors
 import com.example.pipboyenergy.ui.theme.PipboyTypography
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WelcomeLoginDialog(
     initialName: String,
@@ -102,9 +105,10 @@ fun WelcomeLoginDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
                         text = "🇩🇪 DE",

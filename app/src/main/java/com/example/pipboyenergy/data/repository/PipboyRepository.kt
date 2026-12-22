@@ -1,7 +1,11 @@
 package com.example.pipboyenergy.data.repository
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import com.example.pipboyenergy.data.model.JournalEntry
 import com.example.pipboyenergy.data.model.AttributeXp
 import com.example.pipboyenergy.data.model.MicroStep
@@ -16,6 +20,8 @@ import com.example.pipboyenergy.data.model.QuestTimeSlot
 import com.example.pipboyenergy.ui.theme.PipboyThemeStyle
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -48,11 +54,6 @@ class PipboyRepository(context: Context) {
         private const val KEY_JOURNAL_JSON = "key_journal_json"
         private const val KEY_REWARDS_JSON = "key_rewards_json"
         private const val KEY_SURVIVAL_JSON = "key_survival_json"
-        private const val KEY_ARSCHTRITT_ENABLED = "key_arschtritt_enabled"
-        private const val KEY_LAST_ARSCHTRITT_SLOT = "key_last_arschtritt_slot"
-        private const val KEY_OVERSEER_10 = "key_overseer_10"
-        private const val KEY_OVERSEER_15 = "key_overseer_15"
-        private const val KEY_OVERSEER_18 = "key_overseer_18"
         private const val KEY_ATTRIBUTE_XP = "key_attribute_xp"
         private const val KEY_UNLOCKED_PERKS = "key_unlocked_perks"
         private const val KEY_LOG_LOCK_ENABLED = "key_log_lock_enabled"
@@ -104,23 +105,74 @@ class PipboyRepository(context: Context) {
         }
     }
 
+    fun exportBackupToFile(context: Context): String {
+        val jsonStr = exportToJson()
+        val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.getDefault()).format(Date())
+        val fileName = "pipboy_backup_$timestamp.json"
+
+        val successMessageDe = "Backup gespeichert in Dokumente/PipboyEnergy/$fileName"
+        val successMessageEn = "Backup saved to Documents/PipboyEnergy/$fileName"
+        val failMessageDe = "Fehler beim Speichern des Backups."
+        val failMessageEn = "Error saving backup."
+
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val resolver = context.contentResolver
+                val contentValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/PipboyEnergy")
+                }
+                val uri = resolver.insert(MediaStore.Files.getContentUri("external"), contentValues)
+                if (uri != null) {
+                    resolver.openOutputStream(uri)?.use { outputStream ->
+                        outputStream.write(jsonStr.toByteArray(Charsets.UTF_8))
+                    }
+                    if (isEnglish) successMessageEn else successMessageDe
+                } else {
+                    if (isEnglish) failMessageEn else failMessageDe
+                }
+            } else {
+                val documentsDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "PipboyEnergy")
+                if (!documentsDir.exists()) {
+                    documentsDir.mkdirs()
+                }
+                val file = File(documentsDir, fileName)
+                FileOutputStream(file).use { fos ->
+                    fos.write(jsonStr.toByteArray(Charsets.UTF_8))
+                }
+                if (isEnglish) successMessageEn else successMessageDe
+            }
+        } catch (e: Exception) {
+            if (isEnglish) failMessageEn else failMessageDe
+        }
+    }
+
     fun importFromJson(jsonStr: String): Boolean {
         return try {
+            if (jsonStr.toByteArray(Charsets.UTF_8).size > 5 * 1024 * 1024) {
+                return false
+            }
             val root = JSONObject(jsonStr)
-            userName = root.optString("user_name", userName)
-            vaultNumber = root.optString("vault_number", vaultNumber)
-            caps = root.optInt("caps", caps)
-            xp = root.optInt("xp", xp)
-            currentHp = root.optInt("current_hp", currentHp)
-            maxHp = root.optInt("max_hp", maxHp)
-            isEnglish = root.optBoolean("is_english", isEnglish)
-            selectedCountry = root.optString("selected_country", selectedCountry)
+            if (!root.has("user_name") && !root.has("quests")) {
+                return false
+            }
 
-            root.optString("quests").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_QUESTS_JSON, it).apply() }
-            root.optString("mood_logs").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_MOOD_LOGS_JSON, it).apply() }
-            root.optString("journal").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_JOURNAL_JSON, it).apply() }
-            root.optString("rewards").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_REWARDS_JSON, it).apply() }
-            root.optString("survival").let { if (it.isNotEmpty()) prefs.edit().putString(KEY_SURVIVAL_JSON, it).apply() }
+            userName = root.optString("user_name", userName).takeIf { it.isNotBlank() } ?: userName
+            vaultNumber = root.optString("vault_number", vaultNumber).takeIf { it.isNotBlank() } ?: vaultNumber
+            caps = root.optInt("caps", caps).coerceAtLeast(0)
+            xp = root.optInt("xp", xp).coerceAtLeast(0)
+            currentHp = root.optInt("current_hp", currentHp).coerceIn(0, 100)
+            maxHp = root.optInt("max_hp", maxHp).coerceIn(1, 100)
+            isEnglish = root.optBoolean("is_english", isEnglish)
+            selectedCountry = root.optString("selected_country", selectedCountry).takeIf { it in listOf("DE", "US", "UK") } ?: selectedCountry
+
+            root.optString("quests", "[]").let { if (it.isNotEmpty() && it != "[]") { JSONArray(it); prefs.edit().putString(KEY_QUESTS_JSON, it).apply() } }
+            root.optString("mood_logs", "[]").let { if (it.isNotEmpty() && it != "[]") { JSONArray(it); prefs.edit().putString(KEY_MOOD_LOGS_JSON, it).apply() } }
+            root.optString("journal", "[]").let { if (it.isNotEmpty() && it != "[]") { JSONArray(it); prefs.edit().putString(KEY_JOURNAL_JSON, it).apply() } }
+            root.optString("rewards", "[]").let { if (it.isNotEmpty() && it != "[]") { JSONArray(it); prefs.edit().putString(KEY_REWARDS_JSON, it).apply() } }
+            root.optString("survival", "[]").let { if (it.isNotEmpty() && it != "[]") { JSONArray(it); prefs.edit().putString(KEY_SURVIVAL_JSON, it).apply() } }
+
             root.optJSONObject("attribute_xp")?.let { attributeData ->
                 attributeXp = AttributeXp(
                     str = attributeData.optInt("str", attributeXp.str).coerceAtLeast(0),
@@ -150,26 +202,6 @@ class PipboyRepository(context: Context) {
     var isEnglish: Boolean
         get() = prefs.getBoolean(KEY_IS_ENGLISH, false)
         set(value) = prefs.edit().putBoolean(KEY_IS_ENGLISH, value).apply()
-
-    var arschtrittEnabled: Boolean
-        get() = prefs.getBoolean(KEY_ARSCHTRITT_ENABLED, false)
-        set(value) = prefs.edit().putBoolean(KEY_ARSCHTRITT_ENABLED, value).apply()
-
-    var lastArschtrittSlot: String
-        get() = prefs.getString(KEY_LAST_ARSCHTRITT_SLOT, "") ?: ""
-        set(value) = prefs.edit().putString(KEY_LAST_ARSCHTRITT_SLOT, value).apply()
-
-    var overseerSlot10: Boolean
-        get() = prefs.getBoolean(KEY_OVERSEER_10, true)
-        set(value) = prefs.edit().putBoolean(KEY_OVERSEER_10, value).apply()
-
-    var overseerSlot15: Boolean
-        get() = prefs.getBoolean(KEY_OVERSEER_15, true)
-        set(value) = prefs.edit().putBoolean(KEY_OVERSEER_15, value).apply()
-
-    var overseerSlot18: Boolean
-        get() = prefs.getBoolean(KEY_OVERSEER_18, true)
-        set(value) = prefs.edit().putBoolean(KEY_OVERSEER_18, value).apply()
 
     var selectedCountry: String
         get() = prefs.getString(KEY_SELECTED_COUNTRY, "DE") ?: "DE"
@@ -668,16 +700,19 @@ class PipboyRepository(context: Context) {
     private fun getDefaultSurvivalHabits(): List<SurvivalHabit> {
         return listOf(
             SurvivalHabit(
+                id = "default-habit-water",
                 title = "1 Glas Wasser trinken (+10 LP)",
                 description = "Körper rehydrieren - bringt deine Lebensgeister zurück.",
                 lpRestoration = 10
             ),
             SurvivalHabit(
+                id = "default-habit-air",
                 title = "Fenster öffnen & 3x tief atmen (+10 LP)",
                 description = "Frische Luft versorgt dein Gehirn mit Sauerstoff.",
                 lpRestoration = 10
             ),
             SurvivalHabit(
+                id = "default-habit-cold",
                 title = "Gesicht mit kaltem Wasser erfrischen (+15 LP)",
                 description = "Aktiviert den Parasympathikus & reduziert Stress.",
                 lpRestoration = 15
@@ -688,18 +723,21 @@ class PipboyRepository(context: Context) {
     private fun getDefaultRewards(): List<SelfCareReward> {
         return listOf(
             SelfCareReward(
+                id = "default-reward-rest",
                 title = "15 Minuten folgenfreies Nichtstun",
                 description = "Leg dich hin und entspanne ohne schlechtes Gewissen.",
                 durationMinutes = 15,
                 costCaps = 15
             ),
             SelfCareReward(
+                id = "default-reward-drink",
                 title = "Lieblings-Tee / Kaffee genießen",
                 description = "Gönne dir ein warmes Wohlfühl-Getränk.",
                 durationMinutes = 20,
                 costCaps = 25
             ),
             SelfCareReward(
+                id = "default-reward-series",
                 title = "Lieblings-Serie / YouTube Video schauen",
                 description = "1 Folge vollkommen entspannt anschauen.",
                 durationMinutes = 45,

@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +47,7 @@ import com.example.pipboyenergy.data.model.PipboyStrings
 import com.example.pipboyenergy.ui.theme.PipboyTypography
 import kotlinx.coroutines.delay
 import kotlin.random.Random
+import kotlin.math.ceil
 
 private data class TerminalToken(
     val text: String,
@@ -54,6 +60,14 @@ private data class DualColumnRow(
     val rightAddress: String,
     val rightTokens: List<TerminalToken>
 )
+
+private fun maskWordWithPercent(word: String, percent: Double = 0.20): String {
+    val revealCount = ceil(word.length * percent).toInt().coerceAtLeast(1).coerceAtMost(word.length)
+    val revealedPositions = word.indices.shuffled().take(revealCount).toSet()
+    return word.mapIndexed { index, character ->
+        if (index in revealedPositions) character else '_'
+    }.joinToString(" ")
+}
 
 /**
  * 1:1 Authentic Fallout 4 Terminal Hacking Interface
@@ -92,6 +106,9 @@ fun TerminalHackingDialog(
         )
     }
     val requiredSequence = remember(isEnglish) { sequences.random() }
+    val maskedHints = remember(requiredSequence) {
+        requiredSequence.map { maskWordWithPercent(it) }
+    }
 
     val selectedWords = remember { mutableStateListOf<String>() }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -129,21 +146,9 @@ fun TerminalHackingDialog(
         val cleanDecoys = decoys.filterNot { it in requiredSequence }
         val decoyPool = cleanDecoys
             .shuffled()
-            .take(12)
             .flatMap { decoy -> listOf(decoy, decoy) }
             .take(21)
-        val allWordsPool = (requiredSequence + decoyPool).shuffled()
-            .distinctBy { it }
-            .toMutableList()
-
-        // Add decoys one at a time so no word is repeated more than twice and no adjacent slot repeats.
-        cleanDecoys.shuffled().take(21).forEach { decoy ->
-            if (allWordsPool.size < 24 && allWordsPool.count { it == decoy } < 2) {
-                allWordsPool.add(decoy)
-            }
-        }
-        while (allWordsPool.size < 24) allWordsPool.add("VAULT")
-        allWordsPool.shuffle()
+        val allWordsPool = (requiredSequence + decoyPool).shuffled().toMutableList()
 
         val distributedPool = mutableListOf<String>()
         val targetsAndDecoys = allWordsPool.toMutableList()
@@ -242,13 +247,30 @@ fun TerminalHackingDialog(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Header Line 1: Systems Name
-                Text(
-                    text = "ROBCO INDUSTRIES (TM) TERMLINK",
-                    style = PipboyTypography.titleMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = pipboyColors.primary,
-                    fontWeight = FontWeight.Bold
-                )
+                // Header Line 1: Systems Name with Close Button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "ROBCO INDUSTRIES (TM) TERMLINK",
+                        style = PipboyTypography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                        color = pipboyColors.primary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = if (isEnglish) "Close" else "Schließen",
+                            tint = pipboyColors.primary
+                        )
+                    }
+                }
 
                 // Header Line 2: Password Required (Full German/English translation)
                 Text(
@@ -280,9 +302,9 @@ fun TerminalHackingDialog(
 
                         Text(
                             text = if (isEnglish)
-                                "TARGET SEQUENCE: ${requiredSequence.joinToString("  /  ")}"
+                                "TARGET SEQUENCE: ${maskedHints.joinToString("  /  ")}"
                             else
-                                "ZIEL-FOLGE: ${requiredSequence.joinToString("  /  ")}",
+                                "ZIEL-FOLGE: ${maskedHints.joinToString("  /  ")}",
                             style = PipboyTypography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                             color = pipboyColors.primary,
                             fontWeight = FontWeight.Bold

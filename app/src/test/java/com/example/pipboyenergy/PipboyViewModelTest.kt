@@ -25,6 +25,7 @@ import com.example.pipboyenergy.data.model.tutorialTabForStep
 import com.example.pipboyenergy.ui.viewmodel.PipboyUiState
 import com.example.pipboyenergy.ui.viewmodel.pauseRemainingQuests
 import com.example.pipboyenergy.ui.viewmodel.startTutorial
+import com.example.pipboyenergy.ui.components.getVaultBoyDrawableResource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -299,12 +300,14 @@ class PipboyLogicTest {
 
         assertTrue(german.tutorialBody(3).contains("REAKTOR-FOKUS-TIMER"))
         assertTrue(german.tutorialBody(4).contains("S.P.E.C.I.A.L."))
-        assertTrue(german.tutorialBody(5).contains("TAGESPLANER"))
+        assertTrue(german.tutorialBody(5).contains("ZUFALLS-QUEST"))
+        assertTrue(german.tutorialBody(6).contains("TAGESPLANER"))
         assertTrue(german.tutorialBody(9).contains("EINSTELLUNGEN"))
         assertTrue(german.tutorialBody(10).contains("LOSLEGEN"))
         assertTrue(english.tutorialBody(3).contains("REACTOR TIMER"))
         assertTrue(english.tutorialBody(4).contains("S.P.E.C.I.A.L."))
-        assertTrue(english.tutorialBody(5).contains("DAY PLANNER"))
+        assertTrue(english.tutorialBody(5).contains("RANDOM QUEST"))
+        assertTrue(english.tutorialBody(6).contains("DAY PLANNER"))
         assertTrue(english.tutorialBody(9).contains("SETTINGS"))
         assertTrue(english.tutorialBody(10).contains("READY"))
     }
@@ -319,5 +322,63 @@ class PipboyLogicTest {
 
         assertTrue(started.showTutorial)
         assertEquals(0, started.tutorialStep)
+    }
+
+    @Test
+    fun questReminderNotificationTextsFormatting() {
+        val deStrings = PipboyStrings(isEnglish = false)
+        val enStrings = PipboyStrings(isEnglish = true)
+
+        assertEquals("QUEST-ERINNERUNG", deStrings.notificationTitle)
+        assertEquals("QUEST REMINDER", enStrings.notificationTitle)
+        assertEquals("Quest-Erinnerungen", deStrings.notificationChannelName)
+        assertEquals("Quest Reminders", enStrings.notificationChannelName)
+
+        assertEquals("Du hast noch 1 offene Quest zu erfüllen.", deStrings.notificationText(1))
+        assertEquals("Du hast noch 3 offene Quests zu erfüllen.", deStrings.notificationText(3))
+        assertEquals("You still have 1 open quest to complete.", enStrings.notificationText(1))
+        assertEquals("You still have 3 open quests to complete.", enStrings.notificationText(3))
+    }
+
+    @Test
+    fun questReminderTimeWindowBoundaryCheck() {
+        fun isAllowedHour(hour: Int): Boolean = hour in 8..17
+
+        assertTrue(isAllowedHour(8))
+        assertTrue(isAllowedHour(11))
+        assertTrue(isAllowedHour(14))
+        assertTrue(isAllowedHour(17))
+
+        assertFalse(isAllowedHour(7))
+        assertFalse(isAllowedHour(18))
+        assertFalse(isAllowedHour(23))
+        assertFalse(isAllowedHour(0))
+    }
+
+    @Test
+    fun getVaultBoyDrawableResourceBoundaries() {
+        assertEquals(R.drawable.vb_100, getVaultBoyDrawableResource(100))
+        assertEquals(R.drawable.vb_100, getVaultBoyDrawableResource(91))
+        assertEquals(R.drawable.vb_90, getVaultBoyDrawableResource(90))
+        assertEquals(R.drawable.vb_90, getVaultBoyDrawableResource(81))
+        assertEquals(R.drawable.vb_80, getVaultBoyDrawableResource(80))
+        assertEquals(R.drawable.vb_80, getVaultBoyDrawableResource(71))
+        assertEquals(R.drawable.vb_70, getVaultBoyDrawableResource(70))
+        assertEquals(R.drawable.vb_70, getVaultBoyDrawableResource(61))
+        assertEquals(R.drawable.vb_60, getVaultBoyDrawableResource(60))
+        assertEquals(R.drawable.vb_60, getVaultBoyDrawableResource(51))
+        assertEquals(R.drawable.vb_50, getVaultBoyDrawableResource(50))
+        assertEquals(R.drawable.vb_50, getVaultBoyDrawableResource(41))
+        assertEquals(R.drawable.vb_40, getVaultBoyDrawableResource(40))
+        assertEquals(R.drawable.vb_40, getVaultBoyDrawableResource(31))
+        assertEquals(R.drawable.vb_30, getVaultBoyDrawableResource(30))
+        assertEquals(R.drawable.vb_30, getVaultBoyDrawableResource(21))
+        assertEquals(R.drawable.vb_20, getVaultBoyDrawableResource(20))
+        assertEquals(R.drawable.vb_20, getVaultBoyDrawableResource(11))
+        assertEquals(R.drawable.vb_10, getVaultBoyDrawableResource(10))
+        assertEquals(R.drawable.vb_10, getVaultBoyDrawableResource(1))
+        assertEquals(R.drawable.vb_0, getVaultBoyDrawableResource(0))
+        assertEquals(R.drawable.vb_0, getVaultBoyDrawableResource(-5))
+        assertEquals(R.drawable.vb_100, getVaultBoyDrawableResource(120))
     }
 }

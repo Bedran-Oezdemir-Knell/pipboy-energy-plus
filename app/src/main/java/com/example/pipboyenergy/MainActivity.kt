@@ -1,7 +1,5 @@
 package com.example.pipboyenergy
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.media.MediaPlayer
 import android.os.Build
@@ -12,7 +10,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.background
@@ -57,6 +54,7 @@ import com.example.pipboyenergy.data.model.PipboyStrings
 import com.example.pipboyenergy.data.model.PipboyTab
 import com.example.pipboyenergy.data.model.tutorialTabForStep
 import com.example.pipboyenergy.ui.components.DailyLpCheckinDialog
+import com.example.pipboyenergy.ui.components.DialogHeader
 import com.example.pipboyenergy.ui.components.PipboyButton
 import com.example.pipboyenergy.ui.components.DataTabLockScreen
 import com.example.pipboyenergy.ui.components.PipboyTabBar
@@ -86,12 +84,6 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
-            }
-        }
 
         val rootLayout = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
@@ -412,11 +404,10 @@ class MainActivity : FragmentActivity() {
                                             Column(
                                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                                             ) {
-                                                Text(
-                                                    text = strings.whatsNewTitle,
-                                                    style = com.example.pipboyenergy.ui.theme.PipboyTypography.titleMedium,
-                                                    color = colors.primary,
-                                                    fontWeight = FontWeight.Bold
+                                                DialogHeader(
+                                                    title = strings.whatsNewTitle,
+                                                    onClose = { viewModel.dismissWhatsNew() },
+                                                    isEnglish = uiState.isEnglish
                                                 )
                                                 Text(
                                                     text = strings.whatsNewBody,
@@ -452,63 +443,36 @@ class MainActivity : FragmentActivity() {
                                 .background(colors.background)
                                 .zIndex(40f)
                         ) {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.End
-                                ) {
-                                    IconButton(
-                                        onClick = { showSettings = false },
-                                        modifier = Modifier.semantics {
-                                            contentDescription = if (uiState.isEnglish) "Close settings" else "Einstellungen schließen"
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = if (uiState.isEnglish) "Close settings" else "Einstellungen schließen",
-                                            tint = colors.primary
-                                        )
-                                    }
-                                }
-                                SettingsScreen(
-                                    currentThemeStyle = uiState.themeStyle,
-                                    isEnglish = uiState.isEnglish,
-                                    selectedCountry = uiState.selectedCountry,
-                                    customR = uiState.customR,
-                                    customG = uiState.customG,
-                                    customB = uiState.customB,
-                                    userName = uiState.userName,
-                                    vaultNumber = uiState.vaultNumber,
-                                    arschtrittEnabled = uiState.arschtrittEnabled,
-                                    overseerSlot10 = uiState.overseerSlot10,
-                                    overseerSlot15 = uiState.overseerSlot15,
-                                    overseerSlot18 = uiState.overseerSlot18,
-                                    logLockEnabled = uiState.logLockEnabled,
-                                    onToggleLanguage = { viewModel.toggleLanguage() },
-                                    onToggleLogLock = { viewModel.toggleLogLock() },
-                                    onToggleArschtritt = { viewModel.toggleArschtritt() },
-                                    onUpdateOverseerSlots = { s10, s15, s18 -> viewModel.updateOverseerSlots(s10, s15, s18) },
-                                    onUpdateCountry = { viewModel.updateCountry(it) },
-                                    onSaveRgbTheme = { r, g, b -> viewModel.saveRgbThemeOnly(r, g, b) },
-                                    onUpdateProfile = { name, vault -> viewModel.updateProfile(name, vault) },
-                                    onExportBackup = { viewModel.exportBackupJson() },
-                                    onImportBackup = { viewModel.importBackupJson(it) },
-                                    onLogout = { viewModel.logout() },
-                                    onClearData = { viewModel.clearAllData() },
-                                    onClose = { showSettings = false },
-                                    onTestMinigame = {
-                                        showSettings = false
-                                        viewModel.triggerAlarmTest()
-                                    },
-                                    onStartTutorial = {
-                                        showSettings = false
-                                        viewModel.startTutorial()
-                                    },
-                                    tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
-                                )
-                            }
+                            SettingsScreen(
+                                currentThemeStyle = uiState.themeStyle,
+                                isEnglish = uiState.isEnglish,
+                                selectedCountry = uiState.selectedCountry,
+                                customR = uiState.customR,
+                                customG = uiState.customG,
+                                customB = uiState.customB,
+                                userName = uiState.userName,
+                                vaultNumber = uiState.vaultNumber,
+                                logLockEnabled = uiState.logLockEnabled,
+                                onToggleLanguage = { viewModel.toggleLanguage() },
+                                onToggleLogLock = { viewModel.toggleLogLock() },
+                                onUpdateCountry = { viewModel.updateCountry(it) },
+                                onSaveRgbTheme = { r, g, b -> viewModel.saveRgbThemeOnly(r, g, b) },
+                                onUpdateProfile = { name, vault -> viewModel.updateProfile(name, vault) },
+                                onExportBackup = { viewModel.exportBackupJson() },
+                                onImportBackup = { viewModel.importBackupJson(it) },
+                                onLogout = { viewModel.logout() },
+                                onClearData = { viewModel.clearAllData() },
+                                onClose = { showSettings = false },
+                                onTestMinigame = {
+                                    showSettings = false
+                                    viewModel.triggerAlarmTest()
+                                },
+                                onStartTutorial = {
+                                    showSettings = false
+                                    viewModel.startTutorial()
+                                },
+                                tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
+                            )
                         }
                     }
 

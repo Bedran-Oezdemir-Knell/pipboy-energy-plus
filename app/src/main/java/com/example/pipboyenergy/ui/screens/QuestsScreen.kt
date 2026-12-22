@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +30,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.pipboyenergy.ui.components.DialogHeader
 import com.example.pipboyenergy.data.model.JournalEntry
 import com.example.pipboyenergy.data.model.MicroStep
 import com.example.pipboyenergy.data.model.MoodLog
@@ -51,6 +55,7 @@ import com.example.pipboyenergy.data.model.PlannerDay
 import com.example.pipboyenergy.data.model.Quest
 import com.example.pipboyenergy.data.model.QuestCategory
 import com.example.pipboyenergy.data.model.QuestTimeSlot
+import com.example.pipboyenergy.ui.components.FilterChip
 import com.example.pipboyenergy.ui.components.PipboyButton
 import com.example.pipboyenergy.ui.components.PipboyCard
 import com.example.pipboyenergy.ui.components.tutorialTarget
@@ -59,6 +64,7 @@ import com.example.pipboyenergy.ui.theme.PipboyTypography
 import kotlinx.coroutines.delay
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuestsScreen(
     quests: List<Quest>,
@@ -109,14 +115,18 @@ fun QuestsScreen(
         }
     }
 
-    // Filter quests by Day, Category, Low Energy Mode, Completion, and Paused Today
-    val visibleQuests = quests.filter { quest ->
-        val passesLowEnergy = !lowEnergyMode || quest.isEssentialForLowEnergy
-        val passesDay = selectedDayFilter == null || quest.targetDays.contains(selectedDayFilter)
-        val passesCategory = selectedCategoryFilter == null || quest.category == selectedCategoryFilter
-        val passesCompletion = showCompleted || !quest.isCompleted
-        val passesPaused = showCompleted || !quest.isPausedToday
-        passesLowEnergy && passesDay && passesCategory && passesCompletion && passesPaused
+    // Filter quests by Day, Category, Low Energy Mode, Completion, and Paused Today using derivedStateOf
+    val visibleQuests by remember(quests, lowEnergyMode, selectedDayFilter, selectedCategoryFilter, showCompleted) {
+        derivedStateOf {
+            quests.filter { quest ->
+                val passesLowEnergy = !lowEnergyMode || quest.isEssentialForLowEnergy
+                val passesDay = selectedDayFilter == null || quest.targetDays.contains(selectedDayFilter)
+                val passesCategory = selectedCategoryFilter == null || quest.category == selectedCategoryFilter
+                val passesCompletion = showCompleted || !quest.isCompleted
+                val passesPaused = showCompleted || !quest.isPausedToday
+                passesLowEnergy && passesDay && passesCategory && passesCompletion && passesPaused
+            }
+        }
     }
 
     val completedCount = quests.count { it.isCompleted }
@@ -166,8 +176,8 @@ fun QuestsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .tutorialTarget(
-                    step = 6,
-                    isActive = tutorialStep == 6,
+                    step = 5,
+                    isActive = tutorialStep == 5,
                     accentColor = pipboyColors.primary,
                     targetId = "quests-random-button"
                 )
@@ -202,8 +212,8 @@ fun QuestsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .tutorialTarget(
-                    step = 5,
-                    isActive = tutorialStep == 5,
+                    step = 6,
+                    isActive = tutorialStep == 6,
                     accentColor = pipboyColors.primary,
                     targetId = "quests-planner"
                 ),
@@ -235,67 +245,67 @@ fun QuestsScreen(
             )
         }
 
-        // Day Filter Selector (Mon - Sun / All) with generous spacing
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                FilterChip(
-                    text = strings.allDays,
-                    isSelected = selectedDayFilter == null,
-                    onClick = { selectedDayFilter = null }
-                )
+        // Day Filter Selector (Mon - Sun / All): All 7 days visible side by side in a single Row!
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                PlannerDay.entries.forEach { day ->
+                    FilterChip(
+                        modifier = Modifier.weight(1f),
+                        text = if (strings.isEnglish) day.shortNameEn else day.shortName,
+                        isSelected = selectedDayFilter == day,
+                        onClick = {
+                            selectedDayFilter = if (selectedDayFilter == day) null else day
+                        },
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
-            items(PlannerDay.entries) { day ->
+            if (selectedDayFilter != null) {
                 FilterChip(
-                    text = if (strings.isEnglish) day.shortNameEn else day.shortName,
-                    isSelected = selectedDayFilter == day,
-                    onClick = { selectedDayFilter = day }
+                    modifier = Modifier.fillMaxWidth(),
+                    text = "${strings.allDays} ✕",
+                    isSelected = false,
+                    onClick = { selectedDayFilter = null },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                 )
             }
         }
 
-        // Category Filter Tabs & Show Completed Toggle with generous spacing
-        LazyRow(
+        // Category Filter Tabs & Show Completed Toggle (FlowRow for wrapping without scrolling)
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            item {
-                FilterChip(
-                    text = strings.allCategories,
-                    isSelected = selectedCategoryFilter == null,
-                    onClick = { selectedCategoryFilter = null }
-                )
-            }
-            item {
-                FilterChip(
-                    text = strings.household,
-                    isSelected = selectedCategoryFilter == QuestCategory.HOUSEHOLD,
-                    onClick = { selectedCategoryFilter = QuestCategory.HOUSEHOLD }
-                )
-            }
-            item {
-                FilterChip(
-                    text = strings.work,
-                    isSelected = selectedCategoryFilter == QuestCategory.WORK,
-                    onClick = { selectedCategoryFilter = QuestCategory.WORK }
-                )
-            }
-            item {
-                FilterChip(
-                    text = strings.social,
-                    isSelected = selectedCategoryFilter == QuestCategory.SOCIAL,
-                    onClick = { selectedCategoryFilter = QuestCategory.SOCIAL }
-                )
-            }
-            item {
-                FilterChip(
-                    text = if (showCompleted) "${strings.showCompleted} ($completedCount)" else "${strings.hideCompleted} ($completedCount)",
-                    isSelected = showCompleted,
-                    onClick = { showCompleted = !showCompleted }
-                )
-            }
+            FilterChip(
+                text = strings.allCategories,
+                isSelected = selectedCategoryFilter == null,
+                onClick = { selectedCategoryFilter = null }
+            )
+            FilterChip(
+                text = strings.household,
+                isSelected = selectedCategoryFilter == QuestCategory.HOUSEHOLD,
+                onClick = { selectedCategoryFilter = QuestCategory.HOUSEHOLD }
+            )
+            FilterChip(
+                text = strings.work,
+                isSelected = selectedCategoryFilter == QuestCategory.WORK,
+                onClick = { selectedCategoryFilter = QuestCategory.WORK }
+            )
+            FilterChip(
+                text = strings.social,
+                isSelected = selectedCategoryFilter == QuestCategory.SOCIAL,
+                onClick = { selectedCategoryFilter = QuestCategory.SOCIAL }
+            )
+            FilterChip(
+                text = if (showCompleted) "${strings.showCompleted} ($completedCount)" else "${strings.hideCompleted} ($completedCount)",
+                isSelected = showCompleted,
+                onClick = { showCompleted = !showCompleted }
+            )
         }
 
         // Quest List grouped into Tages-Timeline Slots (MORGEN, NACHMITTAG, ABEND, FLEXIBEL)
@@ -432,6 +442,7 @@ fun QuestsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RandomQuestDialog(
     quest: Quest?,
@@ -454,24 +465,22 @@ private fun RandomQuestDialog(
                 .padding(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = strings.randomQuestTitle,
-                    style = PipboyTypography.titleMedium,
-                    color = pipboyColors.primary,
-                    fontWeight = FontWeight.Bold
+                DialogHeader(
+                    title = strings.randomQuestTitle,
+                    onClose = onDismiss,
+                    isEnglish = strings.isEnglish
                 )
-                LazyRow(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    item {
-                        FilterChip(
-                            text = strings.randomQuestAllCategories,
-                            isSelected = selectedCategory == null,
-                            onClick = { onCategorySelected(null) }
-                        )
-                    }
-                    items(QuestCategory.entries) { category ->
+                    FilterChip(
+                        text = strings.randomQuestAllCategories,
+                        isSelected = selectedCategory == null,
+                        onClick = { onCategorySelected(null) }
+                    )
+                    QuestCategory.entries.forEach { category ->
                         FilterChip(
                             text = when (category) {
                                 QuestCategory.HOUSEHOLD -> strings.household
@@ -541,30 +550,7 @@ private fun RandomQuestDialog(
     }
 }
 
-@Composable
-fun FilterChip(
-    text: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    val pipboyColors = LocalPipboyColors.current
 
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (isSelected) pipboyColors.primary else pipboyColors.surface)
-            .border(1.dp, pipboyColors.primary)
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-    ) {
-        Text(
-            text = text,
-            style = PipboyTypography.labelSmall,
-            color = if (isSelected) pipboyColors.background else pipboyColors.primary,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
 
 @Composable
 fun QuestCardItem(
@@ -880,11 +866,10 @@ fun EffortRatingDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    text = strings.rateEffortTitle,
-                    style = PipboyTypography.titleMedium,
-                    color = pipboyColors.primary,
-                    fontWeight = FontWeight.Bold
+                DialogHeader(
+                    title = strings.rateEffortTitle,
+                    onClose = onDismiss,
+                    isEnglish = strings.isEnglish
                 )
 
                 Text(
@@ -967,6 +952,7 @@ fun EffortRatingDialog(
 /**
  * Dialog for adding a new quest with Pip-Boy styling
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddQuestDialog(
     strings: PipboyStrings,
@@ -997,11 +983,10 @@ fun AddQuestDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = strings.addNewQuestTitle,
-                    style = PipboyTypography.titleMedium,
-                    color = pipboyColors.primary,
-                    fontWeight = FontWeight.Bold
+                DialogHeader(
+                    title = strings.addNewQuestTitle,
+                    onClose = onDismiss,
+                    isEnglish = strings.isEnglish
                 )
 
                 OutlinedTextField(
@@ -1052,9 +1037,10 @@ fun AddQuestDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterChip(
                         text = strings.household,
@@ -1080,9 +1066,10 @@ fun AddQuestDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterChip(
                         text = strings.morningSlot,
@@ -1141,9 +1128,10 @@ fun AddQuestDialog(
                 )
 
                 // Quick frequency toggle: Daily vs Specific Days
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterChip(
                         text = strings.daily,
@@ -1162,14 +1150,15 @@ fun AddQuestDialog(
                 }
 
                 if (selectedDays.size < 7) {
-                    LazyRow(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        items(PlannerDay.entries) { day ->
+                        PlannerDay.entries.forEach { day ->
                             val isDaySelected = selectedDays.contains(day)
                             FilterChip(
-                                text = day.shortName,
+                                modifier = Modifier.weight(1f),
+                                text = if (strings.isEnglish) day.shortNameEn else day.shortName,
                                 isSelected = isDaySelected,
                                 onClick = {
                                     selectedDays = if (isDaySelected) {
@@ -1177,7 +1166,9 @@ fun AddQuestDialog(
                                     } else {
                                         selectedDays + day
                                     }
-                                }
+                                },
+                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -1191,9 +1182,10 @@ fun AddQuestDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterChip(
                         text = strings.everyWeek,

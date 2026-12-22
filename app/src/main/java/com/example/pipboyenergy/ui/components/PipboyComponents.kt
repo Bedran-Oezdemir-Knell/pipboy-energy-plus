@@ -1,3 +1,4 @@
+@file:OptIn(ExperimentalLayoutApi::class)
 package com.example.pipboyenergy.ui.components
 
 import androidx.compose.foundation.Image
@@ -9,17 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,7 +36,6 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pipboyenergy.R
@@ -57,16 +52,16 @@ import kotlinx.coroutines.delay
 fun getVaultBoyDrawableResource(hpPercentage: Int): Int {
     val clamped = hpPercentage.coerceIn(0, 100)
     return when {
-        clamped >= 95 -> R.drawable.vb_100
-        clamped >= 85 -> R.drawable.vb_90
-        clamped >= 75 -> R.drawable.vb_80
-        clamped >= 65 -> R.drawable.vb_70
-        clamped >= 55 -> R.drawable.vb_60
-        clamped >= 45 -> R.drawable.vb_50
-        clamped >= 35 -> R.drawable.vb_40
-        clamped >= 25 -> R.drawable.vb_30
-        clamped >= 15 -> R.drawable.vb_20
-        clamped >= 5 -> R.drawable.vb_10
+        clamped >= 91 -> R.drawable.vb_100
+        clamped >= 81 -> R.drawable.vb_90
+        clamped >= 71 -> R.drawable.vb_80
+        clamped >= 61 -> R.drawable.vb_70
+        clamped >= 51 -> R.drawable.vb_60
+        clamped >= 41 -> R.drawable.vb_50
+        clamped >= 31 -> R.drawable.vb_40
+        clamped >= 21 -> R.drawable.vb_30
+        clamped >= 11 -> R.drawable.vb_20
+        clamped >= 1  -> R.drawable.vb_10
         else -> R.drawable.vb_0
     }
 }
@@ -411,24 +406,26 @@ fun PipboyTabBar(
 fun SectionChip(
     text: String,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val pipboyColors = LocalPipboyColors.current
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(4.dp))
             .background(if (isSelected) pipboyColors.primary else pipboyColors.surface)
             .border(1.5.dp, pipboyColors.primary)
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             style = PipboyTypography.labelSmall,
             color = if (isSelected) pipboyColors.background else pipboyColors.primary,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
         )
     }
 }
@@ -464,15 +461,16 @@ fun PipboyButton(
             color = displayColor,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            maxLines = 2,
+            softWrap = true
         )
     }
 }
 
 /**
- * Terminal Card Frame (maxLines = 2 so titles never truncate!)
+ * Terminal Card Frame
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PipboyCard(
     modifier: Modifier = Modifier,
@@ -493,12 +491,12 @@ fun PipboyCard(
     ) {
         Column {
             if (title != null || badgeText != null) {
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (title != null) {
                         Text(
@@ -506,13 +504,10 @@ fun PipboyCard(
                             style = PipboyTypography.titleMedium,
                             color = strokeColor,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f, fill = false),
-                            maxLines = 2, // Never truncate titles!
                             overflow = TextOverflow.Visible
                         )
                     }
                     if (badgeText != null) {
-                        Spacer(modifier = Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
                                 .border(1.dp, strokeColor)
@@ -522,7 +517,7 @@ fun PipboyCard(
                                 text = badgeText,
                                 style = PipboyTypography.labelSmall,
                                 color = strokeColor,
-                                maxLines = 1
+                                softWrap = true
                             )
                         }
                     }
@@ -675,5 +670,67 @@ fun VaultBoyStatusDisplay(
             color = pipboyColors.secondary,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+@Composable
+fun FilterChip(
+    text: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+    textAlign: TextAlign = TextAlign.Center
+) {
+    val pipboyColors = LocalPipboyColors.current
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(if (isSelected) pipboyColors.primary else pipboyColors.surface)
+            .border(1.dp, pipboyColors.primary)
+            .clickable { onClick() }
+            .padding(contentPadding),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = PipboyTypography.labelSmall,
+            color = if (isSelected) pipboyColors.background else pipboyColors.primary,
+            fontWeight = FontWeight.Bold,
+            textAlign = textAlign
+        )
+    }
+}
+
+@Composable
+fun DialogHeader(
+    title: String,
+    onClose: () -> Unit,
+    isEnglish: Boolean = false
+) {
+    val pipboyColors = LocalPipboyColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = PipboyTypography.titleMedium,
+            color = pipboyColors.primary,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(
+            onClick = onClose,
+            modifier = Modifier.size(48.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = if (isEnglish) "Close" else "Schließen",
+                tint = pipboyColors.primary
+            )
+        }
     }
 }

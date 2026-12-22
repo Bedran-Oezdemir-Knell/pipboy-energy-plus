@@ -8,4 +8,9 @@
     <string name="quick_tile_hp_format">HP %1$d</string>
     <string name="quick_tile_status_low_energy">Low energy</string>
     <string name="quick_tile_status_ready">Ready</string>
+
+    <string name="notification_channel_name">Quest Reminders</string>
+    <string name="notification_title">QUEST REMINDER</string>
+    <string name="notification_open_quests_singular">You still have %1$d open quest to complete.</string>
+    <string name="notification_open_quests_plural">You still have %1$d open quests to complete.</string>
 </resources>

@@ -1,51 +1,58 @@
-# Pipboy Energy+ (Pip-Boy 3000) – v1.1
+# ☢️ Pipboy Energy+ (v1.2)
 
-Eine Android-App im retro-futuristischen Pip-Boy-3000-Design (Kotlin & Jetpack Compose), entwickelt für Menschen mit Depressionen und ADHS. Statt starrem Produktivitätsdruck setzt die App auf Energiemanagement, Micro-Steps, einen Low-Energy-Schutzmodus, sanfte Belohnungen und direkt erreichbare Krisenhilfe.
+Eine im *Fallout*-Pip-Boy-Stil gehaltene Android-App (Jetpack Compose) für tägliches **Energie-Pacing, Aufgabenplanung, Fokus-Timer und RPG-Gamification**. Entwickelt für maximale Lesbarkeit, Offline-Sicherheit und Spaß im Alltag.
 
-## Features
+---
 
-- **STAT (Status, LP/HP & Reaktor-Fokus):** Übersicht über den aktuellen Zustand, Lebenspunkte (LP/HP), Low-Energy-Schutzmodus, tägliche Impulse sowie den **Reaktor-Fokus-Timer** (5/15/25 Min + Pause, jederzeit abbrechbar ohne LP-Strafe). Dazu das **S.P.E.C.I.A.L.-Attributsystem** (`STR`, `INT`, `CHA`, `END`) mit XP-Balken, sanften Boni und freischaltbaren **Perks & Erfolgen**.
-- **QUESTS (Tagesplaner & Zufalls-Quests):** Aufgaben mit Kategorien (`HAUSHALT`, `ARBEIT`, `SOZIALES`), Wochentagen, Wiederholungsintervallen, Timer, Micro-Steps, Anstrengungs-Bewertung (LP-Abzug), Markierung als essenziell für Low-Energy-Tage sowie einem **Zufalls-Quest-Generator** (60+ DE/EN-Vorlagen für 5 Kronkorken gegen Entscheidungsmüdigkeit).
-- **DATA (Logbuch):** Stimmungs-Protokoll sowie ein freies Terminal-Logbuch für Gedanken und Notizen.
-- **ITEMS (Self-Care, Grounding & Kronkorken-Shop):** Survival-Habits zur LP-Regeneration, interaktives **Grounding-Protokoll** (4-4-6-Atemkreis + 5-4-3-2-1-Übung) und ein Belohnungs-Shop über Kronkorken (Caps).
-- **Einstellungen (SETT):** Zweisprachige Oberfläche (Deutsch / Englisch), anpassbare Pip-Boy-RGB-Farben, Bewohner-Profil, **JSON-Backup (Export/Import mit Vorschau)**, **Interaktive App-Tour** mit Spotlight-Hervorhebung, Daten-Reset sowie länderspezifische Krisen-Hotlines (DE, UK, US) und Notruf-Schnellzugriff.
-- **Android-Integration:** Statische App-Shortcuts (`QUESTS` & `LOW ENERGY / ITEMS`), Quick-Settings-Kachel (`PipboyQuickTileService`) und täglicher Check-in mit Survival-Vorlagen bei niedrigem LP-Stand (≤ 30).
+## ✨ Was kann Version 1.2?
 
-## Tech Stack
+### ⚡ Tägliches Energie-Management
+- **Automatischer Energie-Check-in:** Fragt zu Beginn jedes neuen Tages (und beim allerersten Start *nach* der Onboarding-Tour) nach deinem aktuellen Energie-Level.
+- **Persistent gespeichert:** Das Check-in-Datum wird lokal gesichert, sodass die Abfrage am selben Tag nicht erneut aufpoppt.
+- **Energie-Heatmap & Kalender:** Visuelle Übersicht über vergangene, aktuelle und geplante Tage. Tippe einen Tag an, um die zugehörigen Details (offene & abgeschlossene Quests) zu sehen oder direkt eine neue Quest für genau dieses Datum zu planen.
 
-- Kotlin & Jetpack Compose (Material 3, HorizontalPager, StateFlow, Edge-to-Edge)
-- Architektur: ViewModel-basierter State (`PipboyViewModel`), Repository (`PipboyRepository`), deklarative Modelle (`PipboyModels.kt`) & Lokalisierung (`PipboyStrings.kt`)
-- UI & Styling: Dynamisches Pip-Boy-Theme (inkl. Custom RGB), Scanline-Overlay & Spotlight-Tutorial (`TutorialOverlay.kt`)
-- Tests: Unit-Tests in `PipboyViewModelTest.kt`
+### 🧭 Quests & Dynamische Aufgabenplanung
+- **Wiederkehrend & Einmalig:** Erstelle Aufgaben mit wöchentlichen Intervallen (`1x/Woche`, alle 2–4 Wochen) oder als **einmalige Quests** (`Einmalig` / `One-time`), die nach dem Erledigen nicht wieder eingeplant werden.
+- **Dynamische Micro-Steps:** Optionale Teilschritte erweitern sich beim Ausfüllen automatisch (`Schritt 1` → `Schritt 2` → `Schritt 3` …) – so bleibst du aufgeräumt, egal wie klein oder groß die Aufgabe ist.
+- **API-24-kompatible Datumslogik:** Saubere Datums-Normalisierung ohne Absturzrisiko auf älteren Android-Versionen.
 
-## Projektstruktur (Auszug)
+### ⏱️ Reaktor-Fokus (Pomodoro)
+- **Automatische Abkühlphase:** Läuft ein Fokus-Timer bei `00:00` ab, startet **automatisch** eine 5-minütige Pause (`ABKÜHLPHASE / PAUSE`) – ohne extra Button.
+- **Steuerung & Feedback:** Optionales `Auto-Pause`-Toggle, Haptik-/Vibrationsfeedback beim Phasenwechsel und ein direkter Button zum Überspringen der Pause (`Pause überspringen`), falls du im Flow bleiben willst.
 
-- `MainActivity.kt` – Compose-Einstieg, Pager-Navigation, dynamisches Theme, Tour-Sync & Dialoge
-- `data/model/PipboyModels.kt` – Datenmodelle (`Quest`, `MicroStep`, `MoodLog`, `JournalEntry`, `SelfCareReward`, `VaultBoyStatus`, S.P.E.C.I.A.L./Perks)
-- `data/model/PipboyStrings.kt` – DE/EN-Texte und länderspezifische Krisen-Hotlines
-- `ui/components/TutorialOverlay.kt` – Schritt-für-Schritt-App-Tour mit Spotlight-Cutout
-- `res/xml/shortcuts.xml` – Statische App-Shortcuts
-- `res/values/strings.xml` & `res/values/themes.xml` – App-Name (Pipboy Energy+) und Basis-Theme
+### 🏆 RPG-Progression: 100 Perks & Item-Belohnungen
+- **100 einzigartige Perks:** Großer Perk-Pool (vollständig DE & EN) mit fairem **3-Phasen-Rotationssystem**:
+  1. **Erster Durchlauf:** Nur Perks, die noch nie dran waren.
+  2. **Nachhol-Runde:** Sobald alle 100 einmal dran waren, kommen unerledigte Perks noch einmal an die Reihe.
+  3. **Randomizer:** Erst danach wird täglich zufällig gemischt.
+- **Item-Belohnungen:** Erfolge und Perks schalten Items aus dem Inventar-System frei (inkl. Benachrichtigung).
 
-## Lokales Setup
+### 🎨 Darstellung, Fonts & Barrierefreiheit
+- **Eigene Pip-Boy-Schriftarten:** Auswahl direkt im Dropdown-Menü in den Einstellungen (inkl. Live-Vorschau):
+  - *System / Standard*
+  - *Share Tech Mono*
+  - *IBM Plex Mono* (Regular & Bold)
+  - *Space Mono*
+  - *Fira Code*
+  - *VT323*
+- **Dynamische Schriftgröße:** Einstellbare Skalierung (*Klein, Normal, Groß, Sehr groß* bzw. Systemgröße) – Kästchen, Buttons, Chips und Dialoge wachsen sauber mit, ohne dass Scrollen oder Layouts brechen.
+- **Zweisprachig:** Komplett lokalisiert auf **Deutsch (DE)** und **Englisch (EN)**.
 
-1. Repository klonen und in Android Studio öffnen.
-2. Gradle synchronisieren lassen.
-3. Auf Emulator oder Android-Gerät starten (`Run 'app'`).
+### ⚙️ Strukturierte Einstellungen & Backup
+- **Klar gruppiert:** *Darstellung & Lesbarkeit*, *Fokus & Gamification*, *Daten & Backup* sowie *Info & System*.
+- **Lokales JSON-Backup:** Export und Import aller relevanten App-Daten (Quests, Energie-Historie, Perk-Zyklus, Schriftart/-größe, Timer-Einstellungen).
 
-## Hinweis & Krisenhilfe
+---
 
-Pipboy Energy+ ist ein kostenloses, nicht-kommerzielles Fan- und Portfolio-Projekt zur Alltagsorganisation, Produktivität und Selbsthilfe. Sie ist keine medizinische App, stellt keine Diagnose oder Behandlung bereit und ersetzt weder professionelle Beratung noch Psychotherapie. Die Inhalte sind allgemeine Informationen und keine individuelle medizinische Empfehlung. In akuten Krisen findest du in den App-Einstellungen kostenfreie Hotlines (z. B. Telefonseelsorge in DE: `0800 111 0 111` oder Notruf `112`).
+## 🛠️ Tech-Stack
+- **Sprache:** Kotlin
+- **UI:** Jetpack Compose (Material 3, `PipboyEnergyTheme`)
+- **Architektur:** MVVM mit lokaler Persistenz (SharedPreferences / DataStore & JSON)
+- **Kompatibilität:** Android ab API 24 (Android 7.0+)
 
-## Text für das Google-Play-Store-Listing
+---
 
-- **Deutsch:** Pipboy Energy+ unterstützt Alltagsorganisation, Produktivität und Selbsthilfe mit Aufgabenplanung, Energie-Check-ins und sanften Erinnerungen. Die App ist kein Medizinprodukt, bietet keine Diagnose oder Behandlung und ersetzt keine professionelle medizinische oder psychotherapeutische Beratung.
-- **English:** Pipboy Energy+ supports everyday organization, productivity, and self-help with task planning, energy check-ins, and gentle reminders. It is not a medical app or device, does not provide diagnosis or treatment, and does not replace professional medical or psychotherapeutic care.
-
-## Datenschutzerklärung
-
-Die Privacy Policy ist in `privacy-policy.html` verfügbar. Nach Aktivierung von GitHub Pages für das Repository ist die vorgesehene öffentliche URL: `https://doctorpool274.github.io/pipboy-energy-plus/privacy-policy.html`. Die Veröffentlichung muss in den Repository-Einstellungen aktiviert und anschließend geprüft werden.
-
-## Lizenz
-
-Noch keine Lizenzdatei hinterlegt (bei Bedarf z. B. MIT ergänzen).
+## 📦 Installation / Build
+1. Repository klonen:
+   ```bash
+   git clone <DEINE-REPO-URL>

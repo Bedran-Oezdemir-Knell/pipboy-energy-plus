@@ -13,4 +13,8 @@
     <string name="notification_title">QUEST REMINDER</string>
     <string name="notification_open_quests_singular">You still have %1$d open quest to complete.</string>
     <string name="notification_open_quests_plural">You still have %1$d open quests to complete.</string>
+    <string name="auto_break_label">Auto-break after focus</string>
+    <string name="skip_break">Skip break</string>
+    <string name="font_label">Font</string>
+    <string name="text_size_label">Text size</string>
 </resources>

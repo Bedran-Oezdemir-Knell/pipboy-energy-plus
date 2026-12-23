@@ -28,6 +28,8 @@ import com.example.pipboyenergy.data.model.specialAttribute
 import com.example.pipboyenergy.data.model.tutorialTabForStep
 import com.example.pipboyenergy.data.model.TUTORIAL_STEP_COUNT
 import com.example.pipboyenergy.data.repository.PipboyRepository
+import com.example.pipboyenergy.ui.theme.AppFont
+import com.example.pipboyenergy.ui.theme.AppFontScale
 import com.example.pipboyenergy.ui.theme.PipboyThemeStyle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -43,6 +45,7 @@ import java.util.Locale
 
 data class PipboyUiState(
     val selectedTab: PipboyTab = PipboyTab.STAT,
+    val selectedHeatmapDate: String = "",
     val themeStyle: PipboyThemeStyle = PipboyThemeStyle.GREEN,
     val isEnglish: Boolean = false,
     val selectedCountry: String = "DE",
@@ -61,6 +64,9 @@ data class PipboyUiState(
     val vaultNumber: String = "Vault 101",
     val isLoggedIn: Boolean = false,
     val lowEnergyMode: Boolean = false,
+    val autoBreakEnabled: Boolean = true,
+    val appFont: AppFont = AppFont.SYSTEM,
+    val appFontScale: AppFontScale = AppFontScale.NORMAL,
     val currentHp: Int = 80,
     val maxHp: Int = 100,
     val currentAp: Int = 5,
@@ -73,7 +79,8 @@ data class PipboyUiState(
     val survivalHabits: List<SurvivalHabit> = emptyList(),
     val moodLogs: List<MoodLog> = emptyList(),
     val journalEntries: List<JournalEntry> = emptyList(),
-    val rewards: List<SelfCareReward> = emptyList()
+    val rewards: List<SelfCareReward> = emptyList(),
+    val rewardNotificationMessage: String? = null
 ) {
     val level: Int get() = (xp.coerceAtLeast(0) / 100) + 1
 }
@@ -173,7 +180,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun loadDataFromRepository() {
         val todayStr = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
-        val checkinNeeded = (repository.lastLoginDate != todayStr && repository.isLoggedIn)
+        val checkinNeeded = ((repository.lastCheckinDate != todayStr || repository.lastLoginDate != todayStr) && repository.isLoggedIn)
 
         val rawQuests = repository.loadQuests()
         val loadedQuests = if (checkinNeeded) {
@@ -187,6 +194,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
 
         val loadedRewards = repository.loadRewards()
         val showWhatsNew = repository.shouldShowWhatsNew(BuildConfig.VERSION_CODE)
+        val daily8 = repository.getOrRotateDailyPerks(todayStr)
 
         _uiState.update {
             it.copy(
@@ -201,13 +209,16 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                 vaultNumber = repository.vaultNumber,
                 isLoggedIn = repository.isLoggedIn,
                 lowEnergyMode = repository.lowEnergyMode,
+                autoBreakEnabled = repository.autoBreakEnabled,
+                appFont = repository.appFont,
+                appFontScale = repository.appFontScale,
                 currentHp = repository.currentHp,
                 maxHp = repository.maxHp,
                 currentAp = repository.currentAp,
                 maxAp = repository.maxAp,
                 xp = repository.xp,
                 attributeXp = repository.attributeXp,
-                perks = buildPerkList(repository.unlockedPerkIds),
+                perks = buildPerkList(repository.unlockedPerkIds, daily8),
                 logLockEnabled = repository.logLockEnabled,
                 showWhatsNew = showWhatsNew,
                 showTutorial = !repository.hasCompletedTutorial,
@@ -250,6 +261,8 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         repository.caps = newCaps
         _uiState.update { it.copy(xp = newXp, caps = newCaps) }
         if (newLevel >= 5) unlockPerksFor(PerkCondition.LEVEL_FIVE_REACHED)
+        if (newLevel >= 10) unlockPerksFor(PerkCondition.LEVEL_TEN_REACHED)
+        if (newCaps >= 100) unlockPerksFor(PerkCondition.CAPS_EARNED_100)
     }
 
     fun toggleLogLock() {
@@ -264,14 +277,56 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun unlockPerksFor(condition: PerkCondition) {
-        val newlyUnlockedIds = com.example.pipboyenergy.data.model.PIPBOY_PERK_CATALOG
+        val matchingPerks = com.example.pipboyenergy.data.model.PIPBOY_PERK_CATALOG
             .filter { it.condition == condition }
-            .map { it.id }
-        val unlockedIds = repository.unlockedPerkIds + newlyUnlockedIds
-        if (unlockedIds != repository.unlockedPerkIds) {
-            repository.unlockedPerkIds = unlockedIds
-            _uiState.update { it.copy(perks = buildPerkList(unlockedIds)) }
+        val alreadyUnlocked = repository.unlockedPerkIds
+        val newlyUnlocked = matchingPerks.filter { it.id !in alreadyUnlocked }
+
+        if (newlyUnlocked.isNotEmpty()) {
+            val updatedUnlocked = alreadyUnlocked + newlyUnlocked.map { it.id }
+            repository.unlockedPerkIds = updatedUnlocked
+
+            val perkWithReward = newlyUnlocked.lastOrNull { it.itemRewardTitleDe != null }
+            if (perkWithReward != null) {
+                val itemDe = perkWithReward.itemRewardTitleDe!!
+                val itemEn = perkWithReward.itemRewardTitleEn ?: itemDe
+
+                val newHabit = SurvivalHabit(
+                    title = itemDe,
+                    description = perkWithReward.titleDe,
+                    lpRestoration = 15
+                )
+                val currentHabits = _uiState.value.survivalHabits
+                if (currentHabits.none { it.title == itemDe }) {
+                    val updatedHabits = currentHabits + newHabit
+                    repository.saveSurvivalHabits(updatedHabits)
+                    _uiState.update { it.copy(survivalHabits = updatedHabits) }
+                }
+
+                val msg = if (_uiState.value.isEnglish) "Reward received: $itemEn" else "Belohnung erhalten: $itemDe"
+                _uiState.update { it.copy(rewardNotificationMessage = msg) }
+            }
+
+            val todayStr = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
+            val daily8 = repository.getOrRotateDailyPerks(todayStr)
+            _uiState.update {
+                it.copy(perks = buildPerkList(updatedUnlocked, daily8))
+            }
         }
+    }
+
+    fun dismissRewardNotification() {
+        _uiState.update { it.copy(rewardNotificationMessage = null) }
+    }
+
+    fun dismissDailyLpCheckin() {
+        val todayStr = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
+        repository.lastCheckinDate = todayStr
+        _uiState.update { it.copy(isDailyCheckinNeeded = false) }
+    }
+
+    fun triggerDailyCheckin() {
+        _uiState.update { it.copy(isDailyCheckinNeeded = true) }
     }
 
     fun importBackupJson(jsonStr: String): Boolean {
@@ -293,6 +348,8 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         repository.isLoggedIn = true
         repository.lastLoginDate = todayStr
 
+        val checkinNeeded = repository.lastCheckinDate != todayStr
+
         _uiState.update {
             it.copy(
                 userName = name,
@@ -300,7 +357,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
                 selectedCountry = country,
                 isEnglish = autoEnglish,
                 isLoggedIn = true,
-                isDailyCheckinNeeded = false
+                isDailyCheckinNeeded = checkinNeeded
             )
         }
     }
@@ -314,6 +371,7 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
 
         repository.currentHp = startingHp
         repository.lastLoginDate = todayStr
+        repository.lastCheckinDate = todayStr
         repository.attributeXp = newAttributeXp
         if (autoLowEnergy) repository.lowEnergyMode = true
 
@@ -446,10 +504,31 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(selectedTab = tab) }
     }
 
+    fun selectHeatmapDate(dateIso: String) {
+        val normalized = com.example.pipboyenergy.data.model.QuestDateUtils.normalize(dateIso) ?: return
+        _uiState.update { it.copy(selectedHeatmapDate = normalized) }
+    }
+
     fun toggleLowEnergyMode() {
         val newMode = !_uiState.value.lowEnergyMode
         repository.lowEnergyMode = newMode
         _uiState.update { it.copy(lowEnergyMode = newMode) }
+    }
+
+    fun toggleAutoBreak() {
+        val newMode = !_uiState.value.autoBreakEnabled
+        repository.autoBreakEnabled = newMode
+        _uiState.update { it.copy(autoBreakEnabled = newMode) }
+    }
+
+    fun setAppFont(font: AppFont) {
+        repository.appFont = font
+        _uiState.update { it.copy(appFont = font) }
+    }
+
+    fun setAppFontScale(scale: AppFontScale) {
+        repository.appFontScale = scale
+        _uiState.update { it.copy(appFontScale = scale) }
     }
 
     fun updateAp(newAp: Int) {
@@ -470,6 +549,8 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         val newHp = (state.currentHp + amount + endBonus).coerceIn(0, state.maxHp)
         repository.currentHp = newHp
         _uiState.update { it.copy(currentHp = newHp) }
+        unlockPerksFor(PerkCondition.STIMPAK_USED)
+        unlockPerksFor(PerkCondition.RADAWAY_USED)
     }
 
     // --- Quest Live Timer (Wall-Clock Time Aware & Fully Persisted) ---
@@ -742,12 +823,14 @@ class PipboyViewModel(application: Application) : AndroidViewModel(application) 
         val updated = _uiState.value.moodLogs + log
         repository.saveMoodLogs(updated)
         _uiState.update { it.copy(moodLogs = updated) }
+        unlockPerksFor(PerkCondition.MOOD_LOGGED)
     }
 
     fun addJournalEntry(entry: JournalEntry) {
         val updated = _uiState.value.journalEntries + entry
         repository.saveJournalEntries(updated)
         _uiState.update { it.copy(journalEntries = updated) }
+        unlockPerksFor(PerkCondition.JOURNAL_WRITTEN)
     }
 
     // --- Reward claiming & live countdown timers ---

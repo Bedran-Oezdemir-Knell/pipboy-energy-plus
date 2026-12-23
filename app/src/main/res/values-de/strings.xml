@@ -13,4 +13,8 @@
     <string name="notification_title">QUEST-ERINNERUNG</string>
     <string name="notification_open_quests_singular">Du hast noch %1$d offene Quest zu erfüllen.</string>
     <string name="notification_open_quests_plural">Du hast noch %1$d offene Quests zu erfüllen.</string>
+    <string name="auto_break_label">Auto-Pause nach Fokus</string>
+    <string name="skip_break">Pause überspringen</string>
+    <string name="font_label">Schriftart</string>
+    <string name="text_size_label">Schriftgröße</string>
 </resources>

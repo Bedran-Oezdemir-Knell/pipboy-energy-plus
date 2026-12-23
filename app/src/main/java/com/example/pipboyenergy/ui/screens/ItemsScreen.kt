@@ -8,11 +8,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -731,52 +737,68 @@ fun LpRegenerationDialog(
     val strings = PipboyStrings(isEnglish)
     var selectedLp by remember { mutableIntStateOf(20) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.90f)
                 .background(pipboyColors.surface)
                 .border(2.dp, pipboyColors.primary)
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 DialogHeader(
                     title = "> $toolName - ${strings.lpHealingTitle}",
                     onClose = onDismiss,
                     isEnglish = isEnglish
                 )
 
-                Text(
-                    text = if (isEnglish)
-                        "Great job completing the exercise! How many Life Points (LP) would you like to regenerate?"
-                    else
-                        "Großartig gemacht! Wie viele Lebenspunkte (LP) möchtest du dir jetzt gutschreiben?",
-                    style = PipboyTypography.bodyMedium,
-                    color = pipboyColors.primary
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    listOf(10, 20, 30, 40, 50).forEach { lp ->
-                        val isSelected = selectedLp == lp
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(if (isSelected) pipboyColors.primary else pipboyColors.surface)
-                                .border(1.dp, pipboyColors.primary)
-                                .clickable { selectedLp = lp }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "+$lp LP",
-                                style = PipboyTypography.labelSmall,
-                                color = if (isSelected) pipboyColors.background else pipboyColors.primary,
-                                fontWeight = FontWeight.Bold
-                            )
+                    Text(
+                        text = if (isEnglish)
+                            "Great job completing the exercise! How many Life Points (LP) would you like to regenerate?"
+                        else
+                            "Großartig gemacht! Wie viele Lebenspunkte (LP) möchtest du dir jetzt gutschreiben?",
+                        style = PipboyTypography.bodyMedium,
+                        color = pipboyColors.primary
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(10, 20, 30, 40, 50).forEach { lp ->
+                            val isSelected = selectedLp == lp
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(if (isSelected) pipboyColors.primary else pipboyColors.surface)
+                                    .border(1.dp, pipboyColors.primary)
+                                    .clickable { selectedLp = lp }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "+$lp LP",
+                                    style = PipboyTypography.labelSmall,
+                                    color = if (isSelected) pipboyColors.background else pipboyColors.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
@@ -814,60 +836,76 @@ fun AddSurvivalHabitDialog(
     var description by remember { mutableStateOf("") }
     var lpRestorationText by remember { mutableStateOf("10") }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.90f)
                 .background(pipboyColors.surface)
                 .border(2.dp, pipboyColors.primary)
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 DialogHeader(
                     title = strings.newHabitTitle,
                     onClose = onDismiss,
                     isEnglish = strings.isEnglish
                 )
 
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(strings.habitName, style = PipboyTypography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text(strings.habitName, style = PipboyTypography.labelSmall) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = pipboyColors.primary,
+                            unfocusedBorderColor = pipboyColors.dark,
+                            focusedTextColor = pipboyColors.primary,
+                            unfocusedTextColor = pipboyColors.primary
+                        )
                     )
-                )
 
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(strings.descLabel, style = PipboyTypography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(strings.descLabel, style = PipboyTypography.labelSmall) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = pipboyColors.primary,
+                            unfocusedBorderColor = pipboyColors.dark,
+                            focusedTextColor = pipboyColors.primary,
+                            unfocusedTextColor = pipboyColors.primary
+                        )
                     )
-                )
 
-                OutlinedTextField(
-                    value = lpRestorationText,
-                    onValueChange = { input -> lpRestorationText = input.filter { it.isDigit() } },
-                    label = { Text(strings.lpRegenLabel, style = PipboyTypography.labelSmall) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
+                    OutlinedTextField(
+                        value = lpRestorationText,
+                        onValueChange = { input -> lpRestorationText = input.filter { it.isDigit() } },
+                        label = { Text(strings.lpRegenLabel, style = PipboyTypography.labelSmall) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = pipboyColors.primary,
+                            unfocusedBorderColor = pipboyColors.dark,
+                            focusedTextColor = pipboyColors.primary,
+                            unfocusedTextColor = pipboyColors.primary
+                        )
                     )
-                )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -910,78 +948,94 @@ fun AddRewardDialog(
     val durationMins = durationText.toIntOrNull() ?: 15
     val calculatedCost = (10 + durationMins).coerceIn(10, 300)
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.90f)
                 .background(pipboyColors.surface)
                 .border(2.dp, pipboyColors.primary)
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 DialogHeader(
                     title = strings.newRewardTitle,
                     onClose = onDismiss,
                     isEnglish = strings.isEnglish
                 )
 
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(strings.rewardName, style = PipboyTypography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
-                    )
-                )
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(strings.descLabel, style = PipboyTypography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
-                    )
-                )
-
-                OutlinedTextField(
-                    value = durationText,
-                    onValueChange = { input -> durationText = input.filter { it.isDigit() } },
-                    label = { Text(strings.rewardDurationMin, style = PipboyTypography.labelSmall) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
-                    )
-                )
-
-                // Informational Box showing automatic calculated cost based on duration
-                Box(
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(pipboyColors.dark)
-                        .border(1.dp, pipboyColors.primary)
-                        .padding(8.dp)
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = if (strings.isEnglish)
-                            "AUTOMATIC COST: $calculatedCost Caps ($durationMins Min)"
-                        else
-                            "AUTOMATISCHE KOSTEN: $calculatedCost KRONKORKEN ($durationMins Min)",
-                        style = PipboyTypography.labelSmall,
-                        color = pipboyColors.primary,
-                        fontWeight = FontWeight.Bold
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text(strings.rewardName, style = PipboyTypography.labelSmall) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = pipboyColors.primary,
+                            unfocusedBorderColor = pipboyColors.dark,
+                            focusedTextColor = pipboyColors.primary,
+                            unfocusedTextColor = pipboyColors.primary
+                        )
                     )
+
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(strings.descLabel, style = PipboyTypography.labelSmall) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = pipboyColors.primary,
+                            unfocusedBorderColor = pipboyColors.dark,
+                            focusedTextColor = pipboyColors.primary,
+                            unfocusedTextColor = pipboyColors.primary
+                        )
+                    )
+
+                    OutlinedTextField(
+                        value = durationText,
+                        onValueChange = { input -> durationText = input.filter { it.isDigit() } },
+                        label = { Text(strings.rewardDurationMin, style = PipboyTypography.labelSmall) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = pipboyColors.primary,
+                            unfocusedBorderColor = pipboyColors.dark,
+                            focusedTextColor = pipboyColors.primary,
+                            unfocusedTextColor = pipboyColors.primary
+                        )
+                    )
+
+                    // Informational Box showing automatic calculated cost based on duration
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(pipboyColors.dark)
+                            .border(1.dp, pipboyColors.primary)
+                            .padding(8.dp)
+                    ) {
+                        Text(
+                            text = if (strings.isEnglish)
+                                "AUTOMATIC COST: $calculatedCost Caps ($durationMins Min)"
+                            else
+                                "AUTOMATISCHE KOSTEN: $calculatedCost KRONKORKEN ($durationMins Min)",
+                            style = PipboyTypography.labelSmall,
+                            color = pipboyColors.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
                 Row(

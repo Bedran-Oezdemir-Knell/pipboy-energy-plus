@@ -8,11 +8,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -27,19 +32,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.pipboyenergy.data.model.PipboyStrings
 import com.example.pipboyenergy.data.model.VaultBoyStatus
 import com.example.pipboyenergy.ui.theme.LocalPipboyColors
 import com.example.pipboyenergy.ui.theme.PipboyTypography
 
 /**
- * Daily LP Check-in Dialog presented every new day on first login.
+ * Daily LP / Energy Check-in Dialog presented every new day on app start / Tageswechsel.
  * Allows the user to decide their starting LP (10%-100%) based on how they feel!
  */
 @Composable
 fun DailyLpCheckinDialog(
     isEnglish: Boolean,
-    onConfirmLp: (Int) -> Unit
+    onConfirmLp: (Int) -> Unit,
+    onDismiss: () -> Unit = {}
 ) {
     val pipboyColors = LocalPipboyColors.current
     val strings = PipboyStrings(isEnglish)
@@ -47,149 +54,108 @@ fun DailyLpCheckinDialog(
     val selectedHp = selectedHpFloat.toInt().coerceIn(10, 100)
     val status = VaultBoyStatus.fromHp(selectedHp)
 
-    Dialog(onDismissRequest = { }) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.90f)
                 .background(pipboyColors.surface)
                 .border(2.dp, pipboyColors.primary)
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = if (isEnglish) "> VAULT-TEC DAILY BIO-CALIBRATION" else "> VAULT-TEC TAGES-KALIBRIERUNG",
-                    style = PipboyTypography.labelSmall,
-                    color = pipboyColors.secondary,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = if (isEnglish) "HOW MUCH LP DO YOU HAVE TODAY?" else "WIE VIEL LP HAST DU HEUTE ZUR VERFÜGUNG?",
-                    style = PipboyTypography.titleMedium,
-                    color = pipboyColors.primary,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(pipboyColors.dark)
-                        .border(1.dp, pipboyColors.primary)
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = if (isEnglish)
-                            "Listen to your body. It is completely okay to start today at 30% or 60% LP. Your Pip-Boy will adapt to protect your energy."
-                        else
-                            "Höre auf deinen Körper. Es ist völlig in Ordnung, heute mit 30% oder 60% LP zu starten. Dein Pip-Boy schützt deine Reserven.",
-                        style = PipboyTypography.bodyMedium,
-                        color = pipboyColors.primary
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // Vault Boy Live Status
-                VaultBoyStatusDisplay(
-                    hpPercentage = selectedHp,
-                    status = status,
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                DialogHeader(
+                    title = strings.howMuchEnergyTitle,
+                    onClose = onDismiss,
                     isEnglish = isEnglish
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // Quick Presets
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (selectedHp == 20) pipboyColors.primary else pipboyColors.surface)
-                            .border(1.dp, pipboyColors.primary)
-                            .clickable { selectedHpFloat = 20f }
-                            .padding(vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "20%",
-                            style = PipboyTypography.labelSmall,
-                            color = if (selectedHp == 20) pipboyColors.background else pipboyColors.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    Text(
+                        text = strings.dailyCalibration,
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.secondary,
+                        fontWeight = FontWeight.Bold
+                    )
 
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (selectedHp == 50) pipboyColors.primary else pipboyColors.surface)
+                            .fillMaxWidth()
+                            .background(pipboyColors.dark)
                             .border(1.dp, pipboyColors.primary)
-                            .clickable { selectedHpFloat = 50f }
-                            .padding(vertical = 6.dp),
-                        contentAlignment = Alignment.Center
+                            .padding(8.dp)
                     ) {
                         Text(
-                            text = "50%",
-                            style = PipboyTypography.labelSmall,
-                            color = if (selectedHp == 50) pipboyColors.background else pipboyColors.primary,
-                            fontWeight = FontWeight.Bold
+                            text = strings.energyCheckinDesc,
+                            style = PipboyTypography.bodyMedium,
+                            color = pipboyColors.primary
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (selectedHp == 75) pipboyColors.primary else pipboyColors.surface)
-                            .border(1.dp, pipboyColors.primary)
-                            .clickable { selectedHpFloat = 75f }
-                            .padding(vertical = 6.dp),
-                        contentAlignment = Alignment.Center
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    VaultBoyStatusDisplay(
+                        hpPercentage = selectedHp,
+                        status = status,
+                        isEnglish = isEnglish
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Quick Presets
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = "75%",
-                            style = PipboyTypography.labelSmall,
-                            color = if (selectedHp == 75) pipboyColors.background else pipboyColors.primary,
-                            fontWeight = FontWeight.Bold
-                        )
+                        listOf(25, 50, 75, 100).forEach { presetHp ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(if (selectedHp == presetHp) pipboyColors.primary else pipboyColors.surface)
+                                    .border(1.dp, pipboyColors.primary)
+                                    .clickable { selectedHpFloat = presetHp.toFloat() }
+                                    .padding(vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "$presetHp%",
+                                    style = PipboyTypography.labelSmall,
+                                    color = if (selectedHp == presetHp) pipboyColors.background else pipboyColors.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (selectedHp == 100) pipboyColors.primary else pipboyColors.surface)
-                            .border(1.dp, pipboyColors.primary)
-                            .clickable { selectedHpFloat = 100f }
-                            .padding(vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "100%",
-                            style = PipboyTypography.labelSmall,
-                            color = if (selectedHp == 100) pipboyColors.background else pipboyColors.primary,
-                            fontWeight = FontWeight.Bold
+                    // Interactive Slider
+                    Slider(
+                        value = selectedHpFloat,
+                        onValueChange = { selectedHpFloat = it },
+                        valueRange = 10f..100f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = pipboyColors.primary,
+                            activeTrackColor = pipboyColors.primary,
+                            inactiveTrackColor = pipboyColors.dark
                         )
-                    }
+                    )
                 }
 
-                // Interactive Slider
-                Slider(
-                    value = selectedHpFloat,
-                    onValueChange = { selectedHpFloat = it },
-                    valueRange = 10f..100f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = pipboyColors.primary,
-                        activeTrackColor = pipboyColors.primary,
-                        inactiveTrackColor = pipboyColors.dark
-                    )
-                )
-
                 PipboyButton(
-                    text = if (isEnglish) "⚡ START TODAY WITH $selectedHp LP" else "⚡ HEUTE MIT $selectedHp LP STARTEN",
+                    text = strings.startWithLp(selectedHp),
                     onClick = { onConfirmLp(selectedHp) },
                     modifier = Modifier.fillMaxWidth()
                 )

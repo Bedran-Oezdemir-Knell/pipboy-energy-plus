@@ -12,12 +12,18 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
@@ -47,6 +53,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.pipboyenergy.ui.components.DialogHeader
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import com.example.pipboyenergy.data.model.JournalEntry
 import com.example.pipboyenergy.data.model.MicroStep
 import com.example.pipboyenergy.data.model.MoodLog
@@ -86,6 +95,8 @@ fun QuestsScreen(
     onToggleMicroStepCompleted: (Quest, MicroStep) -> Unit,
     onAddQuest: (Quest) -> Unit,
     onRollRandomQuest: (QuestCategory?) -> Quest?,
+    selectedHeatmapDate: String,
+    onSelectHeatmapDate: (String) -> Unit,
     tutorialStep: Int? = null
 ) {
     val pipboyColors = LocalPipboyColors.current
@@ -99,6 +110,7 @@ fun QuestsScreen(
     var randomQuestCategory by remember { mutableStateOf<QuestCategory?>(null) }
     var notEnoughCapsForRandomQuest by remember { mutableStateOf(false) }
     var questToRate by remember { mutableStateOf<Quest?>(null) }
+    val heatmapDate = selectedHeatmapDate.ifBlank { com.example.pipboyenergy.data.model.QuestDateUtils.todayIso() }
     val questListState = rememberLazyListState()
 
     LaunchedEffect(tutorialStep) {
@@ -115,16 +127,25 @@ fun QuestsScreen(
         }
     }
 
-    // Filter quests by Day, Category, Low Energy Mode, Completion, and Paused Today using derivedStateOf
-    val visibleQuests by remember(quests, lowEnergyMode, selectedDayFilter, selectedCategoryFilter, showCompleted) {
+    // Filter quests by Day, Category, Low Energy Mode, Completion, Paused Today, and Target Date using derivedStateOf
+    val todayDateStr = remember { com.example.pipboyenergy.data.model.QuestDateUtils.todayIso() }
+    val todayPlannerDay = remember {
+        PlannerDay.fromDayOfWeek(Calendar.getInstance().get(Calendar.DAY_OF_WEEK))
+    }
+
+    val visibleQuests by remember(quests, lowEnergyMode, selectedDayFilter, selectedCategoryFilter, showCompleted, todayDateStr, todayPlannerDay) {
         derivedStateOf {
             quests.filter { quest ->
                 val passesLowEnergy = !lowEnergyMode || quest.isEssentialForLowEnergy
-                val passesDay = selectedDayFilter == null || quest.targetDays.contains(selectedDayFilter)
                 val passesCategory = selectedCategoryFilter == null || quest.category == selectedCategoryFilter
                 val passesCompletion = showCompleted || !quest.isCompleted
                 val passesPaused = showCompleted || !quest.isPausedToday
-                passesLowEnergy && passesDay && passesCategory && passesCompletion && passesPaused
+
+                val passesDate = com.example.pipboyenergy.data.model.QuestDateUtils.isScheduledOn(quest, todayDateStr) ||
+                    (showCompleted && quest.isCompleted)
+                val passesSelectedDay = selectedDayFilter == null || quest.targetDays.contains(selectedDayFilter)
+
+                passesLowEnergy && passesCategory && passesCompletion && passesPaused && passesDate && passesSelectedDay
             }
         }
     }
@@ -201,6 +222,8 @@ fun QuestsScreen(
                     journalEntries = journalEntries,
                     quests = quests,
                     isEnglish = isEnglish,
+                    selectedDate = heatmapDate,
+                    onSelectedDateChange = onSelectHeatmapDate,
                     onAddQuest = onAddQuest
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -456,95 +479,118 @@ private fun RandomQuestDialog(
 ) {
     val pipboyColors = LocalPipboyColors.current
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.90f)
                 .background(pipboyColors.surface)
                 .border(2.dp, pipboyColors.primary)
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 DialogHeader(
                     title = strings.randomQuestTitle,
                     onClose = onDismiss,
                     isEnglish = strings.isEnglish
                 )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    FilterChip(
-                        text = strings.randomQuestAllCategories,
-                        isSelected = selectedCategory == null,
-                        onClick = { onCategorySelected(null) }
-                    )
-                    QuestCategory.entries.forEach { category ->
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         FilterChip(
-                            text = when (category) {
-                                QuestCategory.HOUSEHOLD -> strings.household
-                                QuestCategory.WORK -> strings.work
-                                QuestCategory.SOCIAL -> strings.social
-                            },
-                            isSelected = selectedCategory == category,
-                            onClick = { onCategorySelected(category) }
+                            text = strings.randomQuestAllCategories,
+                            isSelected = selectedCategory == null,
+                            onClick = { onCategorySelected(null) }
+                        )
+                        QuestCategory.entries.forEach { category ->
+                            FilterChip(
+                                text = when (category) {
+                                    QuestCategory.HOUSEHOLD -> strings.household
+                                    QuestCategory.WORK -> strings.work
+                                    QuestCategory.SOCIAL -> strings.social
+                                },
+                                isSelected = selectedCategory == category,
+                                onClick = { onCategorySelected(category) }
+                            )
+                        }
+                    }
+                    if (notEnoughCaps) {
+                        Text(
+                            text = strings.notEnoughCaps,
+                            style = PipboyTypography.labelSmall,
+                            color = pipboyColors.warning,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                }
-                if (notEnoughCaps) {
-                    Text(
-                        text = strings.notEnoughCaps,
-                        style = PipboyTypography.labelSmall,
-                        color = pipboyColors.warning,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                if (quest != null) {
-                    Text(
-                        text = quest.title,
-                        style = PipboyTypography.titleMedium,
-                        color = pipboyColors.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (quest.description.isNotBlank()) {
+                    if (quest != null) {
                         Text(
-                            text = quest.description,
+                            text = quest.title,
+                            style = PipboyTypography.titleMedium,
+                            color = pipboyColors.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (quest.description.isNotBlank()) {
+                            Text(
+                                text = quest.description,
+                                style = PipboyTypography.bodyMedium,
+                                color = pipboyColors.secondary
+                            )
+                        }
+                        Text(
+                            text = "${quest.category.getDisplayName(strings.isEnglish)} | ${quest.durationMinutes} MIN",
+                            style = PipboyTypography.labelSmall,
+                            color = pipboyColors.secondary
+                        )
+                    } else if (!notEnoughCaps) {
+                        Text(
+                            text = strings.randomQuestEmpty,
                             style = PipboyTypography.bodyMedium,
                             color = pipboyColors.secondary
                         )
                     }
-                    Text(
-                        text = "${quest.category.getDisplayName(strings.isEnglish)} | ${quest.durationMinutes} MIN",
-                        style = PipboyTypography.labelSmall,
-                        color = pipboyColors.secondary
-                    )
-                } else if (!notEnoughCaps) {
-                    Text(
-                        text = strings.randomQuestEmpty,
-                        style = PipboyTypography.bodyMedium,
-                        color = pipboyColors.secondary
-                    )
                 }
-                if (quest != null) {
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (quest != null) {
+                        PipboyButton(
+                            text = strings.randomQuestAccept,
+                            onClick = onAccept,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     PipboyButton(
-                        text = strings.randomQuestAccept,
-                        onClick = onAccept,
+                        text = if (quest == null) strings.randomQuestRoll else strings.randomQuestReroll,
+                        onClick = onReroll,
                         modifier = Modifier.fillMaxWidth(),
+                        isSecondary = true
+                    )
+                    PipboyButton(
+                        text = strings.randomQuestClose,
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth(),
+                        isSecondary = true
                     )
                 }
-                PipboyButton(
-                    text = if (quest == null) strings.randomQuestRoll else strings.randomQuestReroll,
-                    onClick = onReroll,
-                    modifier = Modifier.fillMaxWidth(),
-                    isSecondary = true
-                )
-                PipboyButton(
-                    text = strings.randomQuestClose,
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                    isSecondary = true
-                )
             }
         }
     }
@@ -956,6 +1002,7 @@ fun EffortRatingDialog(
 @Composable
 fun AddQuestDialog(
     strings: PipboyStrings,
+    initialTargetDate: String? = null,
     onDismiss: () -> Unit,
     onSave: (Quest) -> Unit
 ) {
@@ -966,22 +1013,36 @@ fun AddQuestDialog(
     var category by remember { mutableStateOf(QuestCategory.HOUSEHOLD) }
     var timeSlot by remember { mutableStateOf(QuestTimeSlot.ANYTIME) }
     var socialMultiplierSlider by remember { mutableFloatStateOf(0.4f) }
-    var selectedDays by remember { mutableStateOf(PlannerDay.entries.toSet()) }
+    var selectedDays by remember { 
+        mutableStateOf(
+            if (!initialTargetDate.isNullOrBlank()) 
+                setOf(com.example.pipboyenergy.data.model.plannerDayFromDateStr(initialTargetDate)) 
+            else 
+                PlannerDay.entries.toSet()
+        ) 
+    }
     var weekInterval by remember { mutableIntStateOf(1) }
     var isEssential by remember { mutableStateOf(true) }
     var microStep1 by remember { mutableStateOf("") }
     var microStep2 by remember { mutableStateOf("") }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.90f)
                 .background(pipboyColors.surface)
                 .border(2.dp, pipboyColors.primary)
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(16.dp)
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 DialogHeader(
                     title = strings.addNewQuestTitle,
@@ -989,273 +1050,299 @@ fun AddQuestDialog(
                     isEnglish = strings.isEnglish
                 )
 
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(strings.titleLabel, style = PipboyTypography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
-                    )
-                )
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(strings.descLabel, style = PipboyTypography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
-                    )
-                )
-
-                OutlinedTextField(
-                    value = durationText,
-                    onValueChange = { input -> durationText = input.filter { it.isDigit() } },
-                    label = { Text(strings.durationLabel, style = PipboyTypography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
-                    )
-                )
-
-                Text(
-                    text = strings.categoryLabel,
-                    style = PipboyTypography.labelSmall,
-                    color = pipboyColors.secondary,
-                    fontWeight = FontWeight.Bold
-                )
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    FilterChip(
-                        text = strings.household,
-                        isSelected = category == QuestCategory.HOUSEHOLD,
-                        onClick = { category = QuestCategory.HOUSEHOLD }
-                    )
-                    FilterChip(
-                        text = strings.work,
-                        isSelected = category == QuestCategory.WORK,
-                        onClick = { category = QuestCategory.WORK }
-                    )
-                    FilterChip(
-                        text = strings.social,
-                        isSelected = category == QuestCategory.SOCIAL,
-                        onClick = { category = QuestCategory.SOCIAL }
-                    )
-                }
-
-                Text(
-                    text = strings.timeSlotLabel,
-                    style = PipboyTypography.labelSmall,
-                    color = pipboyColors.secondary,
-                    fontWeight = FontWeight.Bold
-                )
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    FilterChip(
-                        text = strings.morningSlot,
-                        isSelected = timeSlot == QuestTimeSlot.MORNING,
-                        onClick = { timeSlot = QuestTimeSlot.MORNING }
-                    )
-                    FilterChip(
-                        text = strings.afternoonSlot,
-                        isSelected = timeSlot == QuestTimeSlot.AFTERNOON,
-                        onClick = { timeSlot = QuestTimeSlot.AFTERNOON }
-                    )
-                    FilterChip(
-                        text = strings.eveningSlot,
-                        isSelected = timeSlot == QuestTimeSlot.EVENING,
-                        onClick = { timeSlot = QuestTimeSlot.EVENING }
-                    )
-                    FilterChip(
-                        text = strings.anytimeSlot,
-                        isSelected = timeSlot == QuestTimeSlot.ANYTIME,
-                        onClick = { timeSlot = QuestTimeSlot.ANYTIME }
-                    )
-                }
-
-                if (category == QuestCategory.SOCIAL) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(pipboyColors.dark)
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "${strings.socialFactor}: x${String.format(Locale.getDefault(), "%.2f", socialMultiplierSlider)}",
-                            style = PipboyTypography.labelSmall,
-                            color = pipboyColors.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Slider(
-                            value = socialMultiplierSlider,
-                            onValueChange = { socialMultiplierSlider = it },
-                            valueRange = 0.2f..0.8f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = pipboyColors.primary,
-                                activeTrackColor = pipboyColors.primary,
-                                inactiveTrackColor = pipboyColors.surface
+                    if (!initialTargetDate.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(pipboyColors.dark)
+                                .border(1.dp, pipboyColors.secondary)
+                                .padding(8.dp)
+                        ) {
+                            val displayDate = com.example.pipboyenergy.data.model.QuestDateUtils.normalize(initialTargetDate)
+                                ?.let { it.substring(8, 10) + "." + it.substring(5, 7) + "." + it.substring(0, 4) }
+                                ?: initialTargetDate
+                            Text(
+                                text = if (strings.isEnglish) "📅 SCHEDULED FOR TARGET DATE: $displayDate" else "📅 GEPLANT FÜR ZIELTAG: $displayDate",
+                                style = PipboyTypography.labelSmall,
+                                color = pipboyColors.secondary,
+                                fontWeight = FontWeight.Bold
                             )
-                        )
+                        }
                     }
-                }
-
-                Text(
-                    text = strings.daysLabel,
-                    style = PipboyTypography.labelSmall,
-                    color = pipboyColors.secondary,
-                    fontWeight = FontWeight.Bold
-                )
-
-                // Quick frequency toggle: Daily vs Specific Days
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    FilterChip(
-                        text = strings.daily,
-                        isSelected = selectedDays.size == 7,
-                        onClick = {
-                            selectedDays = PlannerDay.entries.toSet()
-                        }
-                    )
-                    FilterChip(
-                        text = if (strings.isEnglish) "Specific Days" else "Bestimmte Tage",
-                        isSelected = selectedDays.size < 7,
-                        onClick = {
-                            if (selectedDays.size == 7) selectedDays = setOf(PlannerDay.MONTAG)
-                        }
-                    )
-                }
-
-                if (selectedDays.size < 7) {
-                    Row(
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text(strings.titleLabel, style = PipboyTypography.labelSmall) },
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = pipboyColors.primary,
+                            unfocusedBorderColor = pipboyColors.dark,
+                            focusedTextColor = pipboyColors.primary,
+                            unfocusedTextColor = pipboyColors.primary
+                        )
+                    )
+
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(strings.descLabel, style = PipboyTypography.labelSmall) },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = pipboyColors.primary,
+                            unfocusedBorderColor = pipboyColors.dark,
+                            focusedTextColor = pipboyColors.primary,
+                            unfocusedTextColor = pipboyColors.primary
+                        )
+                    )
+
+                    OutlinedTextField(
+                        value = durationText,
+                        onValueChange = { input -> durationText = input.filter { it.isDigit() } },
+                        label = { Text(strings.durationLabel, style = PipboyTypography.labelSmall) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = pipboyColors.primary,
+                            unfocusedBorderColor = pipboyColors.dark,
+                            focusedTextColor = pipboyColors.primary,
+                            unfocusedTextColor = pipboyColors.primary
+                        )
+                    )
+
+                    Text(
+                        text = strings.categoryLabel,
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.secondary,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        PlannerDay.entries.forEach { day ->
-                            val isDaySelected = selectedDays.contains(day)
-                            FilterChip(
-                                modifier = Modifier.weight(1f),
-                                text = if (strings.isEnglish) day.shortNameEn else day.shortName,
-                                isSelected = isDaySelected,
-                                onClick = {
-                                    selectedDays = if (isDaySelected) {
-                                        if (selectedDays.size > 1) selectedDays - day else selectedDays
-                                    } else {
-                                        selectedDays + day
-                                    }
-                                },
-                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
-                                textAlign = TextAlign.Center
+                        FilterChip(
+                            text = strings.household,
+                            isSelected = category == QuestCategory.HOUSEHOLD,
+                            onClick = { category = QuestCategory.HOUSEHOLD }
+                        )
+                        FilterChip(
+                            text = strings.work,
+                            isSelected = category == QuestCategory.WORK,
+                            onClick = { category = QuestCategory.WORK }
+                        )
+                        FilterChip(
+                            text = strings.social,
+                            isSelected = category == QuestCategory.SOCIAL,
+                            onClick = { category = QuestCategory.SOCIAL }
+                        )
+                    }
+
+                    Text(
+                        text = strings.timeSlotLabel,
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.secondary,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            text = strings.morningSlot,
+                            isSelected = timeSlot == QuestTimeSlot.MORNING,
+                            onClick = { timeSlot = QuestTimeSlot.MORNING }
+                        )
+                        FilterChip(
+                            text = strings.afternoonSlot,
+                            isSelected = timeSlot == QuestTimeSlot.AFTERNOON,
+                            onClick = { timeSlot = QuestTimeSlot.AFTERNOON }
+                        )
+                        FilterChip(
+                            text = strings.eveningSlot,
+                            isSelected = timeSlot == QuestTimeSlot.EVENING,
+                            onClick = { timeSlot = QuestTimeSlot.EVENING }
+                        )
+                        FilterChip(
+                            text = strings.anytimeSlot,
+                            isSelected = timeSlot == QuestTimeSlot.ANYTIME,
+                            onClick = { timeSlot = QuestTimeSlot.ANYTIME }
+                        )
+                    }
+
+                    if (category == QuestCategory.SOCIAL) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(pipboyColors.dark)
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "${strings.socialFactor}: x${String.format(Locale.getDefault(), "%.2f", socialMultiplierSlider)}",
+                                style = PipboyTypography.labelSmall,
+                                color = pipboyColors.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Slider(
+                                value = socialMultiplierSlider,
+                                onValueChange = { socialMultiplierSlider = it },
+                                valueRange = 0.2f..0.8f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = pipboyColors.primary,
+                                    activeTrackColor = pipboyColors.primary,
+                                    inactiveTrackColor = pipboyColors.surface
+                                )
                             )
                         }
                     }
+
+                    Text(
+                        text = strings.daysLabel,
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.secondary,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    // Quick frequency toggle: Daily vs Specific Days
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            text = strings.daily,
+                            isSelected = selectedDays.size == 7,
+                            onClick = {
+                                selectedDays = PlannerDay.entries.toSet()
+                            }
+                        )
+                        FilterChip(
+                            text = if (strings.isEnglish) "Specific Days" else "Bestimmte Tage",
+                            isSelected = selectedDays.size < 7,
+                            onClick = {
+                                if (selectedDays.size == 7) selectedDays = setOf(PlannerDay.MONTAG)
+                            }
+                        )
+                    }
+
+                    if (selectedDays.size < 7) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            PlannerDay.entries.forEach { day ->
+                                val isDaySelected = selectedDays.contains(day)
+                                FilterChip(
+                                    modifier = Modifier.weight(1f),
+                                    text = if (strings.isEnglish) day.shortNameEn else day.shortName,
+                                    isSelected = isDaySelected,
+                                    onClick = {
+                                        selectedDays = if (isDaySelected) {
+                                            if (selectedDays.size > 1) selectedDays - day else selectedDays
+                                        } else {
+                                            selectedDays + day
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+
+                    // Me+ Style: Wiederholungs-Intervall (Optional / Wöchentlich)
+                    Text(
+                        text = strings.intervalLabel,
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.secondary,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            text = strings.everyWeek,
+                            isSelected = weekInterval == 1,
+                            onClick = { weekInterval = 1 }
+                        )
+                        FilterChip(
+                            text = strings.every2Weeks,
+                            isSelected = weekInterval == 2,
+                            onClick = { weekInterval = 2 }
+                        )
+                        FilterChip(
+                            text = strings.every3Weeks,
+                            isSelected = weekInterval == 3,
+                            onClick = { weekInterval = 3 }
+                        )
+                        FilterChip(
+                            text = strings.every4Weeks,
+                            isSelected = weekInterval == 4,
+                            onClick = { weekInterval = 4 }
+                        )
+                    }
+
+                    Text(
+                        text = strings.protectionModeStatus,
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.secondary,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    FilterChip(
+                        text = if (isEssential) strings.essentialBadge else strings.optionalBadge,
+                        isSelected = isEssential,
+                        onClick = { isEssential = !isEssential }
+                    )
+
+                    Text(
+                        text = strings.microStepsLabel,
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.secondary,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    OutlinedTextField(
+                        value = microStep1,
+                        onValueChange = { microStep1 = it },
+                        label = { Text(strings.step1, style = PipboyTypography.labelSmall) },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = pipboyColors.primary,
+                            unfocusedBorderColor = pipboyColors.dark,
+                            focusedTextColor = pipboyColors.primary,
+                            unfocusedTextColor = pipboyColors.primary
+                        )
+                    )
+
+                    OutlinedTextField(
+                        value = microStep2,
+                        onValueChange = { microStep2 = it },
+                        label = { Text(strings.step2, style = PipboyTypography.labelSmall) },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = pipboyColors.primary,
+                            unfocusedBorderColor = pipboyColors.dark,
+                            focusedTextColor = pipboyColors.primary,
+                            unfocusedTextColor = pipboyColors.primary
+                        )
+                    )
                 }
-
-                // Me+ Style: Wiederholungs-Intervall (Optional / Wöchentlich)
-                Text(
-                    text = strings.intervalLabel,
-                    style = PipboyTypography.labelSmall,
-                    color = pipboyColors.secondary,
-                    fontWeight = FontWeight.Bold
-                )
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    FilterChip(
-                        text = strings.everyWeek,
-                        isSelected = weekInterval == 1,
-                        onClick = { weekInterval = 1 }
-                    )
-                    FilterChip(
-                        text = strings.every2Weeks,
-                        isSelected = weekInterval == 2,
-                        onClick = { weekInterval = 2 }
-                    )
-                    FilterChip(
-                        text = strings.every3Weeks,
-                        isSelected = weekInterval == 3,
-                        onClick = { weekInterval = 3 }
-                    )
-                    FilterChip(
-                        text = strings.every4Weeks,
-                        isSelected = weekInterval == 4,
-                        onClick = { weekInterval = 4 }
-                    )
-                }
-
-                Text(
-                    text = strings.protectionModeStatus,
-                    style = PipboyTypography.labelSmall,
-                    color = pipboyColors.secondary,
-                    fontWeight = FontWeight.Bold
-                )
-
-                FilterChip(
-                    text = if (isEssential) strings.essentialBadge else strings.optionalBadge,
-                    isSelected = isEssential,
-                    onClick = { isEssential = !isEssential }
-                )
-
-                Text(
-                    text = strings.microStepsLabel,
-                    style = PipboyTypography.labelSmall,
-                    color = pipboyColors.secondary,
-                    fontWeight = FontWeight.Bold
-                )
-
-                OutlinedTextField(
-                    value = microStep1,
-                    onValueChange = { microStep1 = it },
-                    label = { Text(strings.step1, style = PipboyTypography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
-                    )
-                )
-
-                OutlinedTextField(
-                    value = microStep2,
-                    onValueChange = { microStep2 = it },
-                    label = { Text(strings.step2, style = PipboyTypography.labelSmall) },
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = pipboyColors.primary,
-                        unfocusedBorderColor = pipboyColors.dark,
-                        focusedTextColor = pipboyColors.primary,
-                        unfocusedTextColor = pipboyColors.primary
-                    )
-                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1286,6 +1373,7 @@ fun AddQuestDialog(
                                         timeSlot = timeSlot,
                                         socialMultiplier = socialMultiplierSlider,
                                         targetDays = selectedDays,
+                                        targetDateString = initialTargetDate ?: "",
                                         weekInterval = weekInterval,
                                         isEssentialForLowEnergy = isEssential,
                                         microSteps = mSteps

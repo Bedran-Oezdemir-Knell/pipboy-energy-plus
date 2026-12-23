@@ -18,6 +18,8 @@ import com.example.pipboyenergy.data.model.SurvivalHabit
 import com.example.pipboyenergy.data.model.TimeOfDay
 import com.example.pipboyenergy.data.model.QuestTimeSlot
 import com.example.pipboyenergy.ui.theme.PipboyThemeStyle
+import com.example.pipboyenergy.ui.theme.AppFont
+import com.example.pipboyenergy.ui.theme.AppFontScale
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -59,6 +61,15 @@ class PipboyRepository(context: Context) {
         private const val KEY_LOG_LOCK_ENABLED = "key_log_lock_enabled"
         private const val KEY_LAST_SEEN_VERSION_CODE = "key_last_seen_version_code"
         private const val KEY_HAS_COMPLETED_TUTORIAL = "key_has_completed_tutorial"
+        private const val KEY_LAST_CHECKIN_DATE = "key_last_checkin_date"
+        private const val KEY_SHOWN_PERK_IDS = "key_shown_perk_ids"
+        private const val KEY_CATCH_UP_SHOWN_PERK_IDS = "key_catch_up_shown_perk_ids"
+        private const val KEY_DAILY_PERK_IDS = "key_daily_perk_ids"
+        private const val KEY_PERK_ROTATION_RANDOM_MODE = "key_perk_rotation_random_mode"
+        private const val KEY_LAST_PERK_ROTATION_DATE = "key_last_perk_rotation_date"
+        private const val KEY_AUTO_BREAK_ENABLED = "key_auto_break_enabled"
+        private const val KEY_APP_FONT = "key_app_font"
+        private const val KEY_APP_FONT_SCALE = "key_app_font_scale"
     }
 
     fun clearAll() {
@@ -99,6 +110,16 @@ class PipboyRepository(context: Context) {
             root.put("unlocked_perk_ids", JSONArray().apply {
                 unlockedPerkIds.sorted().forEach(::put)
             })
+            root.put("shown_perk_ids", JSONArray().apply {
+                shownPerkIds.sorted().forEach(::put)
+            })
+            root.put("catch_up_shown_perk_ids", JSONArray().apply {
+                catchUpShownPerkIds.sorted().forEach(::put)
+            })
+            root.put("is_perk_random_mode", isPerkRandomMode)
+            root.put("auto_break_enabled", autoBreakEnabled)
+            root.put("app_font", appFont.name)
+            root.put("app_font_scale", appFontScale.name)
             root.toString(2)
         } catch (e: Exception) {
             "{}"
@@ -188,6 +209,36 @@ class PipboyRepository(context: Context) {
                     }
                 }
             }
+            root.optJSONArray("shown_perk_ids")?.let { perkArray ->
+                shownPerkIds = buildSet {
+                    for (index in 0 until perkArray.length()) {
+                        perkArray.optString(index).takeIf(String::isNotBlank)?.let(::add)
+                    }
+                }
+            }
+            root.optJSONArray("catch_up_shown_perk_ids")?.let { perkArray ->
+                catchUpShownPerkIds = buildSet {
+                    for (index in 0 until perkArray.length()) {
+                        perkArray.optString(index).takeIf(String::isNotBlank)?.let(::add)
+                    }
+                }
+            }
+            if (root.has("is_perk_random_mode")) {
+                isPerkRandomMode = root.optBoolean("is_perk_random_mode", false)
+            }
+            if (root.has("auto_break_enabled")) {
+                autoBreakEnabled = root.optBoolean("auto_break_enabled", true)
+            }
+            if (root.has("app_font")) {
+                try {
+                    appFont = AppFont.valueOf(root.optString("app_font", AppFont.SYSTEM.name))
+                } catch (_: Exception) {}
+            }
+            if (root.has("app_font_scale")) {
+                try {
+                    appFontScale = AppFontScale.valueOf(root.optString("app_font_scale", AppFontScale.NORMAL.name))
+                } catch (_: Exception) {}
+            }
             true
         } catch (e: Exception) {
             false
@@ -198,6 +249,22 @@ class PipboyRepository(context: Context) {
     var themeStyle: PipboyThemeStyle
         get() = PipboyThemeStyle.valueOf(prefs.getString(KEY_THEME, PipboyThemeStyle.GREEN.name) ?: PipboyThemeStyle.GREEN.name)
         set(value) = prefs.edit().putString(KEY_THEME, value.name).apply()
+
+    var appFont: AppFont
+        get() = try {
+            AppFont.valueOf(prefs.getString(KEY_APP_FONT, AppFont.SYSTEM.name) ?: AppFont.SYSTEM.name)
+        } catch (_: Exception) {
+            AppFont.SYSTEM
+        }
+        set(value) = prefs.edit().putString(KEY_APP_FONT, value.name).apply()
+
+    var appFontScale: AppFontScale
+        get() = try {
+            AppFontScale.valueOf(prefs.getString(KEY_APP_FONT_SCALE, AppFontScale.NORMAL.name) ?: AppFontScale.NORMAL.name)
+        } catch (_: Exception) {
+            AppFontScale.NORMAL
+        }
+        set(value) = prefs.edit().putString(KEY_APP_FONT_SCALE, value.name).apply()
 
     var isEnglish: Boolean
         get() = prefs.getBoolean(KEY_IS_ENGLISH, false)
@@ -235,9 +302,105 @@ class PipboyRepository(context: Context) {
         get() = prefs.getString(KEY_LAST_LOGIN_DATE, "") ?: ""
         set(value) = prefs.edit().putString(KEY_LAST_LOGIN_DATE, value).apply()
 
+    var lastCheckinDate: String
+        get() = prefs.getString(KEY_LAST_CHECKIN_DATE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_CHECKIN_DATE, value).apply()
+
+    var shownPerkIds: Set<String>
+        get() = prefs.getStringSet(KEY_SHOWN_PERK_IDS, emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_SHOWN_PERK_IDS, value.toSet()).apply()
+
+    var catchUpShownPerkIds: Set<String>
+        get() = prefs.getStringSet(KEY_CATCH_UP_SHOWN_PERK_IDS, emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(KEY_CATCH_UP_SHOWN_PERK_IDS, value.toSet()).apply()
+
+    var dailyPerkIds: List<String>
+        get() {
+            val csv = prefs.getString(KEY_DAILY_PERK_IDS, "") ?: ""
+            return if (csv.isBlank()) emptyList() else csv.split(",")
+        }
+        set(value) = prefs.edit().putString(KEY_DAILY_PERK_IDS, value.joinToString(",")).apply()
+
+    var isPerkRandomMode: Boolean
+        get() = prefs.getBoolean(KEY_PERK_ROTATION_RANDOM_MODE, false)
+        set(value) = prefs.edit().putBoolean(KEY_PERK_ROTATION_RANDOM_MODE, value).apply()
+
+    var lastPerkRotationDate: String
+        get() = prefs.getString(KEY_LAST_PERK_ROTATION_DATE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_PERK_ROTATION_DATE, value).apply()
+
+    fun getOrRotateDailyPerks(todayStr: String): List<String> {
+        val currentDaily = dailyPerkIds
+        if (lastPerkRotationDate == todayStr && currentDaily.size == 8) {
+            return currentDaily
+        }
+
+        val catalog = com.example.pipboyenergy.data.model.PIPBOY_PERK_CATALOG
+        val selected8 = mutableListOf<String>()
+
+        var phase1Shown = shownPerkIds.toMutableSet()
+        var phase2Shown = catchUpShownPerkIds.toMutableSet()
+        var randomMode = isPerkRandomMode
+
+        if (!randomMode) {
+            // --- PHASE 1: First Pass (Never shown perks) ---
+            val phase1Candidates = catalog.filter { it.id !in phase1Shown }
+            if (phase1Candidates.isNotEmpty()) {
+                val takeCount = minOf(8, phase1Candidates.size)
+                val picked = phase1Candidates.take(takeCount).map { it.id }
+                selected8.addAll(picked)
+                phase1Shown.addAll(picked)
+                shownPerkIds = phase1Shown
+            }
+
+            // --- PHASE 2: Catch-Up Round (Shown in Phase 1, but NOT completed/unlocked and NOT yet shown in Phase 2) ---
+            if (selected8.size < 8) {
+                val needed = 8 - selected8.size
+                val completed = unlockedPerkIds
+                val phase2Candidates = catalog.filter { 
+                    it.id in phase1Shown && it.id !in completed && it.id !in phase2Shown && it.id !in selected8 
+                }
+
+                if (phase2Candidates.isNotEmpty()) {
+                    val takeCount = minOf(needed, phase2Candidates.size)
+                    val picked = phase2Candidates.take(takeCount).map { it.id }
+                    selected8.addAll(picked)
+                    phase2Shown.addAll(picked)
+                    catchUpShownPerkIds = phase2Shown
+                }
+
+                // Check if Phase 1 and Phase 2 are complete
+                val remainingPhase2Candidates = catalog.filter { 
+                    it.id in phase1Shown && it.id !in completed && it.id !in phase2Shown && it.id !in selected8 
+                }
+                if (phase1Shown.size >= catalog.size && remainingPhase2Candidates.isEmpty()) {
+                    randomMode = true
+                    isPerkRandomMode = true
+                }
+            }
+        }
+
+        // --- PHASE 3: Randomizer (Fill remaining slots randomly from all 100 perks) ---
+        if (selected8.size < 8) {
+            val needed = 8 - selected8.size
+            val randomSeed = todayStr.hashCode().toLong()
+            val fillCandidates = catalog.filter { it.id !in selected8 }
+            val randomPicked = fillCandidates.shuffled(kotlin.random.Random(randomSeed)).take(needed).map { it.id }
+            selected8.addAll(randomPicked)
+        }
+
+        dailyPerkIds = selected8
+        lastPerkRotationDate = todayStr
+        return selected8
+    }
+
     var lowEnergyMode: Boolean
         get() = prefs.getBoolean(KEY_LOW_ENERGY_MODE, false)
         set(value) = prefs.edit().putBoolean(KEY_LOW_ENERGY_MODE, value).apply()
+
+    var autoBreakEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_BREAK_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_BREAK_ENABLED, value).apply()
 
     var currentHp: Int
         get() = prefs.getInt(KEY_HP_CURRENT, 80)
@@ -380,6 +543,7 @@ class PipboyRepository(context: Context) {
                         description = obj.optString("description", ""),
                         category = category,
                         targetDays = if (daysSet.isEmpty()) setOf(PlannerDay.MONTAG) else daysSet,
+                        targetDateString = obj.optString("targetDateString", ""),
                         weekInterval = obj.optInt("weekInterval", 1).coerceIn(1, 4),
                         timeOfDay = TimeOfDay.valueOf(obj.optString("timeOfDay", TimeOfDay.JEDERZEIT.name)),
                         timeSlot = timeSlot,
@@ -422,6 +586,7 @@ class PipboyRepository(context: Context) {
                 daysArr.put(day.name)
             }
             obj.put("targetDays", daysArr)
+            obj.put("targetDateString", q.targetDateString)
             obj.put("weekInterval", q.weekInterval)
 
             obj.put("timeOfDay", q.timeOfDay.name)

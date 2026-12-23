@@ -42,6 +42,14 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val vaultImpulseTitle: String get() = if (isEnglish) "VAULT-TEC DAILY IMPULSE" else "VAULT-TEC TAGES-IMPULS"
     val vaultImpulseText: String get() = "\"${VaultQuotes.daily(isEnglish)}\""
 
+    // Energy Check-in & Rewards
+    val howMuchEnergyTitle: String get() = if (isEnglish) "HOW MUCH ENERGY DO YOU HAVE TODAY?" else "WIE VIEL ENERGIE HAST DU HEUTE?"
+    val dailyCalibration: String get() = if (isEnglish) "> VAULT-TEC DAILY BIO-CALIBRATION" else "> VAULT-TEC TAGES-KALIBRIERUNG"
+    val energyCheckinDesc: String get() = if (isEnglish) "Listen to your body. It is completely okay to start today at 25% or 50% LP. Your Pip-Boy will adapt to protect your energy." else "Höre auf deinen Körper. Es ist völlig in Ordnung, heute mit 25% oder 50% LP zu starten. Dein Pip-Boy schützt deine Reserven."
+    fun startWithLp(lp: Int): String = if (isEnglish) "⚡ START TODAY WITH $lp LP" else "⚡ HEUTE MIT $lp LP STARTEN"
+    val rewardReceivedTitle: String get() = if (isEnglish) "REWARD RECEIVED!" else "BELOHNUNG ERHALTEN!"
+    val claimRewardButton: String get() = if (isEnglish) "CLAIM / OK" else "OK / EINSAMMELN"
+
     // Quests Screen
     val weeklyPlanner: String get() = if (isEnglish) "> WEEKLY PLANNER:" else "> WOCHENTAGS-PLANER:"
     val allDays: String get() = if (isEnglish) "ALL DAYS" else "ALLE TAGE"
@@ -245,6 +253,13 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val whatsNewDismiss: String get() = if (isEnglish) "ACKNOWLEDGE" else "BESTÄTIGEN"
     val rgbSliders: String get() = if (isEnglish) "PIP-BOY RGB COLOR SLIDERS" else "PIP-BOY RGB FARBREGLER"
     val displayColor: String get() = if (isEnglish) "DISPLAY COLOR" else "DISPLAY FARBE"
+    val fontTitle: String get() = if (isEnglish) "FONT" else "SCHRIFTART"
+    val fontLabel: String get() = if (isEnglish) "FONT" else "SCHRIFTART"
+    val fontDescription: String get() = if (isEnglish) "Select terminal font style" else "Terminal-Schriftart auswählen"
+    val textSizeTitle: String get() = if (isEnglish) "TEXT SIZE" else "SCHRIFTGRÖSSE"
+    val textSizeLabel: String get() = if (isEnglish) "TEXT SIZE" else "SCHRIFTGRÖSSE"
+    val textSizeDescription: String get() = if (isEnglish) "Adjust app-wide text scale" else "App-weite Textskalierung anpassen"
+    val textSizePreview: String get() = if (isEnglish) "PREVIEW: VAULT-TEC TERMINAL" else "VORSCHAU: VAULT-TEC TERMINAL"
     val rgbDesc: String get() = if (isEnglish) "Green is the standard color. You can set your own Pip-Boy phosphor color using the RGB sliders and save it here:" else "Grün ist die Standard-Farbe. Du kannst deine eigene Pip-Boy Phosphor-Farbe über die RGB-Regler einstellen und hier speichern:"
     val colorPreview: String get() = if (isEnglish) "COLOR PREVIEW" else "FARB-VORSCHAU"
     val redColor: String get() = if (isEnglish) "RED (R):" else "ROT (R):"
@@ -262,15 +277,28 @@ data class PipboyStrings(val isEnglish: Boolean, val country: String = "DE") {
     val logoutButton: String get() = if (isEnglish) "LOGOUT (TO LOGIN)" else "ABMELDEN (ZUM LOGIN)"
     val clearDataButton: String get() = if (isEnglish) "⚠️ DELETE ALL DATA & RESET" else "⚠️ ALLE DATEN LÖSCHEN & RESET"
 
+    // Settings Sections
+    val settingsSectionAppearance: String get() = if (isEnglish) "1. APPEARANCE & READABILITY" else "1. DARSTELLUNG & LESBARKEIT"
+    val settingsSectionFocus: String get() = if (isEnglish) "2. FOCUS & GAMIFICATION" else "2. FOKUS & GAMIFICATION"
+    val settingsSectionData: String get() = if (isEnglish) "3. DATA & BACKUP" else "3. DATEN & BACKUP"
+    val settingsSectionInfo: String get() = if (isEnglish) "4. INFO & SYSTEM" else "4. INFO & SYSTEM"
+    val reopenDailyCheckin: String get() = if (isEnglish) "REOPEN DAILY ENERGY CHECK-IN" else "TÄGLICHE ENERGIE-ABFRAGE ÖFFNEN"
+
     // Reactor Focus Timer
     val reactorTimerTitle: String get() = if (isEnglish) "REACTOR BODY-DOUBLING TIMER" else "REAKTOR FOKUS-TIMER"
     val preset5: String get() = "5 MIN"
     val preset15: String get() = "15 MIN"
     val preset25: String get() = "25 MIN"
-    val presetBreak: String get() = if (isEnglish) "5 MIN BREAK" else "5 MIN PAUSE"
     val focusRunning: String get() = if (isEnglish) "REACTOR CORE ACTIVE..." else "REAKTOR KERN AKTIV..."
     val pauseOrCancel: String get() = if (isEnglish) "PAUSE / ABORT (NO PENALTY)" else "PAUSE / ABBRUCH (OHNE STRAFE)"
     val focusCompleted: String get() = if (isEnglish) "REACTOR FOCUS COMPLETED! +10 XP & +5 CAPS" else "REAKTOR-FOKUS BEENDET! +10 XP & +5 KRONKORKEN"
+    val cooldownTitle: String get() = if (isEnglish) "COOLDOWN / BREAK" else "ABKÜHLPHASE / PAUSE"
+    val cooldownBadge: String get() = if (isEnglish) "COOLDOWN" else "ABKÜHLUNG"
+    val cooldownRunning: String get() = if (isEnglish) "COOLDOWN RUNNING..." else "ABKÜHLUNG LÄUFT..."
+    val skipBreak: String get() = if (isEnglish) "SKIP BREAK" else "PAUSE ÜBERSPRINGEN"
+    val autoBreakLabel: String get() = if (isEnglish) "AUTO-BREAK AFTER FOCUS" else "AUTO-PAUSE NACH FOKUS"
+    val autoBreakOn: String get() = if (isEnglish) "ON" else "AN"
+    val autoBreakOff: String get() = if (isEnglish) "OFF" else "AUS"
 
     val hackingCancel: String get() = if (isEnglish) "CANCEL / CLOSE" else "ABBRECHEN / SCHLIESSEN"
     val hackingHowTo: String get() = if (isEnglish)

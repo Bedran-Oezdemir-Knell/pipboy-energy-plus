@@ -7,9 +7,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 
 enum class PipboyThemeStyle(val displayName: String) {
     GREEN("STANDARD GRÜN"),
@@ -104,6 +106,8 @@ val LocalPipboyColors = staticCompositionLocalOf { GreenPipboyColors }
 @Composable
 fun PipboyEnergyTheme(
     themeStyle: PipboyThemeStyle = PipboyThemeStyle.GREEN,
+    appFont: AppFont = AppFont.SYSTEM,
+    appFontScale: AppFontScale = AppFontScale.NORMAL,
     customR: Int = 0,
     customG: Int = 255,
     customB: Int = 102,
@@ -112,6 +116,15 @@ fun PipboyEnergyTheme(
     val customColors = when (themeStyle) {
         PipboyThemeStyle.GREEN -> GreenPipboyColors
         PipboyThemeStyle.CUSTOM -> createCustomPipboyColors(customR, customG, customB)
+    }
+
+    val dynamicTypography = getPipboyTypography(appFont.fontFamily)
+    val currentDensity = LocalDensity.current
+    val scaledDensity = remember(currentDensity, appFontScale) {
+        androidx.compose.ui.unit.Density(
+            density = currentDensity.density,
+            fontScale = (currentDensity.fontScale * appFontScale.scaleFactor).coerceIn(0.85f, 1.5f)
+        )
     }
 
     val materialColorScheme = darkColorScheme(
@@ -126,11 +139,12 @@ fun PipboyEnergyTheme(
     )
 
     CompositionLocalProvider(
-        LocalPipboyColors provides customColors
+        LocalPipboyColors provides customColors,
+        LocalDensity provides scaledDensity
     ) {
         MaterialTheme(
             colorScheme = materialColorScheme,
-            typography = PipboyTypography
+            typography = dynamicTypography
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),

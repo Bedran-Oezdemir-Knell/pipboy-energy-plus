@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +48,9 @@ import com.example.pipboyenergy.ui.components.PipboyCard
 import com.example.pipboyenergy.ui.components.PipboyProgressBar
 import com.example.pipboyenergy.ui.components.tutorialTarget
 import com.example.pipboyenergy.ui.theme.LocalPipboyColors
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.example.pipboyenergy.ui.theme.PipboyTypography
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -56,8 +60,10 @@ import java.util.Locale
 fun FocusScreen(
     attributeXp: AttributeXp,
     perks: List<Perk>,
+    autoBreakEnabled: Boolean,
     isEnglish: Boolean,
     onAddXpAndCaps: (Int, Int) -> Unit,
+    onToggleAutoBreak: () -> Unit,
     tutorialStep: Int? = null
 ) {
     val colors = LocalPipboyColors.current
@@ -90,7 +96,9 @@ fun FocusScreen(
                 ),
             strings = strings,
             isEnglish = isEnglish,
-            onAddReward = onAddXpAndCaps
+            autoBreakEnabled = autoBreakEnabled,
+            onAddReward = onAddXpAndCaps,
+            onToggleAutoBreak = onToggleAutoBreak
         )
 
         PipboyCard(
@@ -179,6 +187,15 @@ fun FocusScreen(
                             style = PipboyTypography.bodyMedium,
                             color = if (perk.isUnlocked) colors.primary else colors.textDim
                         )
+                        val rewardTitle = if (isEnglish) perk.itemRewardTitleEn else perk.itemRewardTitleDe
+                        if (perk.isUnlocked && !rewardTitle.isNullOrBlank()) {
+                            Text(
+                                text = if (isEnglish) "🎁 REWARD: $rewardTitle" else "🎁 BELOHNUNG: $rewardTitle",
+                                style = PipboyTypography.labelSmall,
+                                color = colors.secondary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -186,40 +203,89 @@ fun FocusScreen(
     }
 }
 
+enum class FocusTimerMode {
+    FOCUS,
+    BREAK
+}
+
 @Composable
 fun ReactorFocusTimer(
     modifier: Modifier = Modifier,
     strings: PipboyStrings,
     isEnglish: Boolean,
-    onAddReward: (Int, Int) -> Unit
+    autoBreakEnabled: Boolean,
+    onAddReward: (Int, Int) -> Unit,
+    onToggleAutoBreak: () -> Unit
 ) {
     val colors = LocalPipboyColors.current
+    val haptic = LocalHapticFeedback.current
     var selectedMinutes by remember { mutableIntStateOf(15) }
     var remainingSeconds by remember { mutableIntStateOf(15 * 60) }
     var isRunning by remember { mutableStateOf(false) }
+    var timerMode by remember { mutableStateOf(FocusTimerMode.FOCUS) }
     var showManualDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isRunning, remainingSeconds) {
+    LaunchedEffect(isRunning, remainingSeconds, timerMode, autoBreakEnabled) {
         if (isRunning && remainingSeconds > 0) {
             delay(1000L)
             remainingSeconds -= 1
         } else if (isRunning && remainingSeconds <= 0) {
-            isRunning = false
-            remainingSeconds = selectedMinutes * 60
-            onAddReward(10, 5)
+            try {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            } catch (_: Exception) {}
+
+            if (timerMode == FocusTimerMode.FOCUS) {
+                onAddReward(10, 5)
+                if (autoBreakEnabled) {
+                    timerMode = FocusTimerMode.BREAK
+                    remainingSeconds = 5 * 60
+                    isRunning = true
+                } else {
+                    timerMode = FocusTimerMode.FOCUS
+                    remainingSeconds = selectedMinutes * 60
+                    isRunning = false
+                }
+            } else {
+                timerMode = FocusTimerMode.FOCUS
+                remainingSeconds = selectedMinutes * 60
+                isRunning = false
+            }
         }
     }
 
     PipboyCard(
         modifier = modifier,
-        title = strings.reactorTimerTitle,
-        badgeText = "REACTOR"
+        title = if (timerMode == FocusTimerMode.BREAK) strings.cooldownTitle else strings.reactorTimerTitle,
+        badgeText = if (timerMode == FocusTimerMode.BREAK) strings.cooldownBadge else "REACTOR",
+        borderColor = if (timerMode == FocusTimerMode.BREAK) colors.secondary else colors.primary
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                if (timerMode == FocusTimerMode.FOCUS && !isRunning) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.autoBreakLabel,
+                            style = PipboyTypography.labelSmall,
+                            color = colors.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        FilterChip(
+                            text = if (autoBreakEnabled) strings.autoBreakOn else strings.autoBreakOff,
+                            isSelected = autoBreakEnabled,
+                            onClick = onToggleAutoBreak
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(1.dp))
+                }
+
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(2.dp))
@@ -240,21 +306,22 @@ fun ReactorFocusTimer(
             val mins = remainingSeconds / 60
             val secs = remainingSeconds % 60
             val timeFormatted = String.format(Locale.getDefault(), "%02d:%02d", mins, secs)
-            val progress = (remainingSeconds.toFloat() / (selectedMinutes * 60f)).coerceIn(0f, 1f)
+            val totalSeconds = if (timerMode == FocusTimerMode.BREAK) 300f else (selectedMinutes * 60f)
+            val progress = (remainingSeconds.toFloat() / totalSeconds).coerceIn(0f, 1f)
 
             Text(
-                text = "⚡ $timeFormatted",
+                text = (if (timerMode == FocusTimerMode.BREAK) "☕ " else "⚡ ") + timeFormatted,
                 style = PipboyTypography.titleLarge,
-                color = colors.primary,
+                color = if (timerMode == FocusTimerMode.BREAK) colors.secondary else colors.primary,
                 fontWeight = FontWeight.Bold
             )
 
             PipboyProgressBar(
                 progress = progress,
-                label = if (isRunning) strings.focusRunning else "READY"
+                label = if (timerMode == FocusTimerMode.BREAK) strings.cooldownRunning else if (isRunning) strings.focusRunning else "READY"
             )
 
-            if (!isRunning) {
+            if (!isRunning && timerMode == FocusTimerMode.FOCUS) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -270,26 +337,40 @@ fun ReactorFocusTimer(
                             }
                         )
                     }
-                    FilterChip(
-                        text = strings.presetBreak,
-                        isSelected = selectedMinutes == 5 && remainingSeconds == 300,
-                        onClick = {
-                            selectedMinutes = 5
-                            remainingSeconds = 300
-                        }
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
                 PipboyButton(
                     text = if (isEnglish) "START REACTOR FOCUS" else "REAKTOR FOKUS STARTEN",
-                    onClick = { isRunning = true },
+                    onClick = {
+                        try {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        } catch (_: Exception) {}
+                        isRunning = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else if (timerMode == FocusTimerMode.BREAK) {
+                PipboyButton(
+                    text = strings.skipBreak,
+                    onClick = {
+                        try {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        } catch (_: Exception) {}
+                        timerMode = FocusTimerMode.FOCUS
+                        remainingSeconds = selectedMinutes * 60
+                        isRunning = false
+                    },
+                    isSecondary = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             } else {
                 PipboyButton(
                     text = strings.pauseOrCancel,
                     onClick = {
+                        try {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        } catch (_: Exception) {}
                         isRunning = false
                         remainingSeconds = selectedMinutes * 60
                     },

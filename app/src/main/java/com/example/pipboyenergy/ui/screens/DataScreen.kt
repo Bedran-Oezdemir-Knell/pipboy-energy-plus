@@ -328,6 +328,8 @@ fun EnergyCalendarGrid(
     journalEntries: List<JournalEntry>,
     quests: List<Quest>,
     isEnglish: Boolean,
+    selectedDate: String = com.example.pipboyenergy.data.model.QuestDateUtils.todayIso(),
+    onSelectedDateChange: (String) -> Unit = {},
     onAddQuest: ((Quest) -> Unit)? = null
 ) {
     val pipboyColors = LocalPipboyColors.current
@@ -357,11 +359,8 @@ fun EnergyCalendarGrid(
         if (dow == java.util.Calendar.SUNDAY) 6 else dow - 2
     }
 
-    val todayDateStr = remember {
-        SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
-    }
-
-    var selectedDayStr by remember { mutableStateOf(todayDateStr) }
+    val todayDateStr = remember { com.example.pipboyenergy.data.model.QuestDateUtils.todayIso() }
+    val selectedDayStr = selectedDate
     var showAddQuestDialog by remember { mutableStateOf(false) }
 
     val dayHeaders = if (isEnglish) listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN") else listOf("MO", "DI", "MI", "DO", "FR", "SA", "SO")
@@ -409,12 +408,16 @@ fun EnergyCalendarGrid(
                         for (colIndex in 0..6) {
                             val dayNumber = rowIndex * 7 + colIndex - firstDayOfWeek + 1
                             if (dayNumber in 1..daysInMonth) {
-                                val dateFormattedStr = String.format(Locale.getDefault(), "%02d.%02d.%04d", dayNumber, month + 1, year)
-
-                                val moodCount = moodLogs.count { it.dateString == dateFormattedStr }
-                                val questCount = quests.count { it.lastCompletedDate == dateFormattedStr }
+                                val dateIso = String.format(Locale.ROOT, "%04d-%02d-%02d", year, month + 1, dayNumber)
+                                val moodCount = moodLogs.count { com.example.pipboyenergy.data.model.QuestDateUtils.isSameDay(it.dateString, dateIso) }
+                                val questCount = quests.count { quest ->
+                                    com.example.pipboyenergy.data.model.QuestDateUtils.isScheduledOn(quest, dateIso) ||
+                                        com.example.pipboyenergy.data.model.QuestDateUtils.isSameDay(quest.lastCompletedDate, dateIso)
+                                }
                                 val journalCount = journalEntries.count {
-                                    SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(it.timestamp)) == dateFormattedStr
+                                    com.example.pipboyenergy.data.model.QuestDateUtils.isSameDay(
+                                        SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(it.timestamp)), dateIso
+                                    )
                                 }
                                 val totalActivity = moodCount + questCount + journalCount
 
@@ -425,8 +428,8 @@ fun EnergyCalendarGrid(
                                     else -> 0.1f
                                 }
 
-                                val isToday = dateFormattedStr == todayDateStr
-                                val isSelected = dateFormattedStr == selectedDayStr
+                                val isToday = com.example.pipboyenergy.data.model.QuestDateUtils.isSameDay(dateIso, todayDateStr)
+                                val isSelected = com.example.pipboyenergy.data.model.QuestDateUtils.isSameDay(dateIso, selectedDayStr)
 
                                 Box(
                                     modifier = Modifier
@@ -439,7 +442,7 @@ fun EnergyCalendarGrid(
                                             width = if (isSelected || isToday) 2.dp else 1.dp,
                                             color = if (isSelected) pipboyColors.primary else if (isToday) pipboyColors.secondary else pipboyColors.dark
                                         )
-                                        .clickable { selectedDayStr = dateFormattedStr },
+                                        .clickable { onSelectedDateChange(dateIso) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -497,14 +500,22 @@ fun EnergyCalendarGrid(
     Spacer(modifier = Modifier.height(10.dp))
 
     // Selected Day Detail Card
-    val dayMoods = moodLogs.filter { it.dateString == selectedDayStr }
-    val dayQuests = quests.filter { it.lastCompletedDate == selectedDayStr }
+    val selectedDateDisplay = com.example.pipboyenergy.data.model.QuestDateUtils.normalize(selectedDayStr)
+        ?.let { iso -> iso.substring(8, 10) + "." + iso.substring(5, 7) + "." + iso.substring(0, 4) }
+        ?: selectedDayStr
+    val dayMoods = moodLogs.filter { com.example.pipboyenergy.data.model.QuestDateUtils.isSameDay(it.dateString, selectedDayStr) }
+    val dayQuests = quests.filter { quest ->
+        com.example.pipboyenergy.data.model.QuestDateUtils.isScheduledOn(quest, selectedDayStr) ||
+            com.example.pipboyenergy.data.model.QuestDateUtils.isSameDay(quest.lastCompletedDate, selectedDayStr)
+    }.distinctBy { it.id }
     val dayJournals = journalEntries.filter {
-        SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(it.timestamp)) == selectedDayStr
+        com.example.pipboyenergy.data.model.QuestDateUtils.isSameDay(
+            SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(it.timestamp)), selectedDayStr
+        )
     }
 
     PipboyCard(
-        title = "${strings.dayDetailsTitle} $selectedDayStr",
+        title = "${strings.dayDetailsTitle} $selectedDateDisplay",
         borderColor = pipboyColors.primary
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -531,14 +542,33 @@ fun EnergyCalendarGrid(
                     }
                 }
 
-                if (dayQuests.isNotEmpty()) {
+                val completedDayQuests = dayQuests.filter {
+                    com.example.pipboyenergy.data.model.QuestDateUtils.isSameDay(it.lastCompletedDate, selectedDayStr)
+                }
+                val plannedDayQuests = dayQuests.filterNot { it in completedDayQuests }
+                if (plannedDayQuests.isNotEmpty()) {
+                    Text(
+                        text = if (isEnglish) "📅 PLANNED / OPEN QUESTS:" else "📅 GEPLANTE / OFFENE QUESTS:",
+                        style = PipboyTypography.labelSmall,
+                        color = pipboyColors.secondary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    plannedDayQuests.forEach { quest ->
+                        Text(
+                            text = "• ${quest.title} (${quest.durationMinutes}m)",
+                            style = PipboyTypography.bodyMedium,
+                            color = pipboyColors.primary
+                        )
+                    }
+                }
+                if (completedDayQuests.isNotEmpty()) {
                     Text(
                         text = if (isEnglish) "✓ COMPLETED QUESTS:" else "✓ ERLEDIGTE QUESTS:",
                         style = PipboyTypography.labelSmall,
                         color = pipboyColors.secondary,
                         fontWeight = FontWeight.Bold
                     )
-                    dayQuests.forEach { quest ->
+                    completedDayQuests.forEach { quest ->
                         Text(
                             text = "• ${quest.title} (${quest.durationMinutes}m)",
                             style = PipboyTypography.bodyMedium,
@@ -578,6 +608,7 @@ fun EnergyCalendarGrid(
     if (showAddQuestDialog && onAddQuest != null) {
         AddQuestDialog(
             strings = strings,
+            initialTargetDate = selectedDayStr,
             onDismiss = { showAddQuestDialog = false },
             onSave = { newQuest ->
                 onAddQuest.invoke(newQuest)

@@ -220,6 +220,8 @@ class MainActivity : FragmentActivity() {
 
                 PipboyEnergyTheme(
                     themeStyle = uiState.themeStyle,
+                    appFont = uiState.appFont,
+                    appFontScale = uiState.appFontScale,
                     customR = uiState.customR,
                     customG = uiState.customG,
                     customB = uiState.customB
@@ -295,8 +297,10 @@ class MainActivity : FragmentActivity() {
                                                 PipboyTab.FOCUS -> FocusScreen(
                                                     attributeXp = uiState.attributeXp,
                                                     perks = uiState.perks,
+                                                    autoBreakEnabled = uiState.autoBreakEnabled,
                                                     isEnglish = uiState.isEnglish,
                                                     onAddXpAndCaps = { xp, caps -> viewModel.addXpAndCaps(xp, caps) },
+                                                    onToggleAutoBreak = { viewModel.toggleAutoBreak() },
                                                     tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
                                                 )
                                                 PipboyTab.QUESTS -> QuestsScreen(
@@ -319,6 +323,8 @@ class MainActivity : FragmentActivity() {
                                                     onToggleMicroStepCompleted = { quest, step -> viewModel.toggleMicroStepCompleted(quest, step) },
                                                     onAddQuest = { viewModel.addQuest(it) },
                                                     onRollRandomQuest = { category -> viewModel.rollRandomQuest(category) },
+                                                    selectedHeatmapDate = uiState.selectedHeatmapDate,
+                                                    onSelectHeatmapDate = { viewModel.selectHeatmapDate(it) },
                                                     tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
                                                 )
                                                 PipboyTab.DATA -> if (uiState.logLockEnabled && !dataTabUnlocked) {
@@ -372,10 +378,11 @@ class MainActivity : FragmentActivity() {
                                 }
 
                                 // Daily LP Check-in Dialog (Prompts user every new day on first app launch!)
-                                if (uiState.isLoggedIn && uiState.isDailyCheckinNeeded) {
+                                if (uiState.isLoggedIn && !uiState.showTutorial && uiState.isDailyCheckinNeeded) {
                                     DailyLpCheckinDialog(
                                         isEnglish = uiState.isEnglish,
-                                        onConfirmLp = { startingLp -> viewModel.confirmDailyLpCheckin(startingLp) }
+                                        onConfirmLp = { startingLp -> viewModel.confirmDailyLpCheckin(startingLp) },
+                                        onDismiss = { viewModel.dismissDailyLpCheckin() }
                                     )
                                 }
 
@@ -426,6 +433,40 @@ class MainActivity : FragmentActivity() {
                                     }
                                 }
 
+                                if (uiState.rewardNotificationMessage != null) {
+                                    Dialog(onDismissRequest = { viewModel.dismissRewardNotification() }) {
+                                        val colors = LocalPipboyColors.current
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(colors.surface)
+                                                .border(2.dp, colors.primary)
+                                                .padding(18.dp)
+                                        ) {
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                                            ) {
+                                                DialogHeader(
+                                                    title = strings.rewardReceivedTitle,
+                                                    onClose = { viewModel.dismissRewardNotification() },
+                                                    isEnglish = uiState.isEnglish
+                                                )
+                                                Text(
+                                                    text = uiState.rewardNotificationMessage!!,
+                                                    style = com.example.pipboyenergy.ui.theme.PipboyTypography.bodyMedium,
+                                                    color = colors.primary,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                PipboyButton(
+                                                    text = strings.claimRewardButton,
+                                                    onClick = { viewModel.dismissRewardNotification() },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
                             }
 
                         }
@@ -445,6 +486,8 @@ class MainActivity : FragmentActivity() {
                         ) {
                             SettingsScreen(
                                 currentThemeStyle = uiState.themeStyle,
+                                currentAppFont = uiState.appFont,
+                                currentAppFontScale = uiState.appFontScale,
                                 isEnglish = uiState.isEnglish,
                                 selectedCountry = uiState.selectedCountry,
                                 customR = uiState.customR,
@@ -471,6 +514,9 @@ class MainActivity : FragmentActivity() {
                                     showSettings = false
                                     viewModel.startTutorial()
                                 },
+                                onSelectAppFont = { viewModel.setAppFont(it) },
+                                onSelectAppFontScale = { viewModel.setAppFontScale(it) },
+                                onReopenDailyCheckin = { viewModel.triggerDailyCheckin() },
                                 tutorialStep = uiState.tutorialStep.takeIf { uiState.showTutorial }
                             )
                         }

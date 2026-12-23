@@ -230,10 +230,50 @@ class PipboyLogicTest {
     fun fixedPerksReflectPersistedUnlockIds() {
         val unlocked = buildPerkList(setOf("first_quest"))
 
+        assertEquals(100, PIPBOY_PERK_CATALOG.size)
         assertEquals(PIPBOY_PERK_CATALOG.size, unlocked.size)
         assertTrue(unlocked.first { it.id == "first_quest" }.isUnlocked)
         assertFalse(unlocked.first { it.id == "first_reward" }.isUnlocked)
-        assertEquals(PerkCondition.QUEST_COMPLETED, unlocked.first().condition)
+        assertEquals(PerkCondition.QUEST_COMPLETED, unlocked.first { it.id == "first_quest" }.condition)
+
+        val active8Ids = PIPBOY_PERK_CATALOG.take(8).map { it.id }
+        val activePerks = buildPerkList(setOf("first_quest"), active8Ids)
+        assertEquals(8, activePerks.size)
+        assertTrue(activePerks.first { it.id == "first_quest" }.isUnlocked)
+    }
+
+    @Test
+    fun perkRotationThreePhasesLogicTest() {
+        val catalog = PIPBOY_PERK_CATALOG
+        assertEquals(100, catalog.size)
+
+        val shownPhase1 = mutableSetOf<String>()
+        val shownPhase2 = mutableSetOf<String>()
+        val unlocked = setOf("first_quest", "daily_checkin")
+
+        // Phase 1: 100 / 8 = 12 full days (96 perks)
+        for (day in 1..12) {
+            val unshown = catalog.filter { it.id !in shownPhase1 }
+            val picked = unshown.take(8).map { it.id }
+            shownPhase1.addAll(picked)
+        }
+        assertEquals(96, shownPhase1.size)
+
+        // Day 13: 4 perks from Phase 1 + 4 perks from Phase 2
+        val remainingPhase1 = catalog.filter { it.id !in shownPhase1 }.map { it.id }
+        assertEquals(4, remainingPhase1.size)
+        shownPhase1.addAll(remainingPhase1)
+        assertEquals(100, shownPhase1.size)
+
+        val candidatesPhase2 = catalog.filter { it.id in shownPhase1 && it.id !in unlocked && it.id !in shownPhase2 && it.id !in remainingPhase1 }
+        val pickedPhase2 = candidatesPhase2.take(4).map { it.id }
+        assertEquals(4, pickedPhase2.size)
+        assertFalse(pickedPhase2.contains("first_quest"))
+        assertFalse(pickedPhase2.contains("daily_checkin"))
+        shownPhase2.addAll(pickedPhase2)
+
+        val day13Perks = remainingPhase1 + pickedPhase2
+        assertEquals(8, day13Perks.size)
     }
 
     @Test

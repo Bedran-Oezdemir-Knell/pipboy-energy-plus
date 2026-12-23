@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,8 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import com.example.pipboyenergy.ui.theme.AppFont
+import com.example.pipboyenergy.ui.theme.AppFontScale
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
@@ -44,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -61,10 +67,25 @@ import com.example.pipboyenergy.ui.theme.PipboyThemeStyle
 import com.example.pipboyenergy.ui.theme.PipboyTypography
 import java.util.Locale
 
+@Composable
+private fun SettingsSectionHeader(title: String, color: Color) {
+    Text(
+        text = "> $title",
+        style = PipboyTypography.titleSmall,
+        color = color,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 2.dp)
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     currentThemeStyle: PipboyThemeStyle,
+    currentAppFont: AppFont,
+    currentAppFontScale: AppFontScale,
     isEnglish: Boolean,
     selectedCountry: String,
     customR: Int,
@@ -84,6 +105,9 @@ fun SettingsScreen(
     onClearData: () -> Unit,
     onStartTutorial: () -> Unit,
     onTestMinigame: () -> Unit,
+    onSelectAppFont: (AppFont) -> Unit,
+    onSelectAppFontScale: (AppFontScale) -> Unit,
+    onReopenDailyCheckin: () -> Unit = {},
     onClose: () -> Unit,
     tutorialStep: Int? = null
 ) {
@@ -95,6 +119,7 @@ fun SettingsScreen(
     var importStats by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     var showImportConfirmDialog by remember { mutableStateOf(false) }
     var showInvalidJsonDialog by remember { mutableStateOf(false) }
+    var showClearDataConfirmDialog by remember { mutableStateOf(false) }
 
     val jsonFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -170,6 +195,140 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        SettingsSectionHeader(
+            title = if (isEnglish) "DISPLAY & READABILITY" else "DARSTELLUNG & LESBARKEIT",
+            color = pipboyColors.primary
+        )
+
+        // Font Selection Card
+        PipboyCard(
+            title = strings.fontTitle,
+            badgeText = strings.fontLabel,
+            borderColor = pipboyColors.primary
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = strings.fontDescription,
+                    style = PipboyTypography.bodyMedium,
+                    color = pipboyColors.primary
+                )
+
+                var fontMenuExpanded by remember { mutableStateOf(false) }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(pipboyColors.dark)
+                        .border(1.dp, pipboyColors.primary)
+                        .clickable { fontMenuExpanded = true }
+                        .padding(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isEnglish) currentAppFont.displayNameEn else currentAppFont.displayNameDe,
+                            style = PipboyTypography.labelLarge.copy(fontFamily = currentAppFont.fontFamily),
+                            color = pipboyColors.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "▼",
+                            style = PipboyTypography.labelSmall,
+                            color = pipboyColors.secondary
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = fontMenuExpanded,
+                        onDismissRequest = { fontMenuExpanded = false },
+                        modifier = Modifier
+                            .background(pipboyColors.surface)
+                            .border(1.dp, pipboyColors.primary)
+                    ) {
+                        AppFont.entries.forEach { fontOption ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = if (isEnglish) fontOption.displayNameEn else fontOption.displayNameDe,
+                                        style = PipboyTypography.bodyMedium.copy(fontFamily = fontOption.fontFamily),
+                                        color = if (fontOption == currentAppFont) pipboyColors.secondary else pipboyColors.primary
+                                    )
+                                },
+                                onClick = {
+                                    onSelectAppFont(fontOption)
+                                    fontMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Text Size Selection Card
+        PipboyCard(
+            title = strings.textSizeTitle,
+            badgeText = strings.textSizeLabel,
+            borderColor = pipboyColors.primary
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = strings.textSizeDescription,
+                    style = PipboyTypography.bodyMedium,
+                    color = pipboyColors.primary
+                )
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AppFontScale.entries.forEach { scaleOption ->
+                        val isSelected = currentAppFontScale == scaleOption
+                        FilterChip(
+                            text = if (isEnglish) scaleOption.displayNameEn else scaleOption.displayNameDe,
+                            isSelected = isSelected,
+                            onClick = { onSelectAppFontScale(scaleOption) }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(pipboyColors.dark)
+                        .border(1.dp, pipboyColors.primary)
+                        .padding(10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = strings.textSizePreview,
+                        style = PipboyTypography.bodyLarge,
+                        color = pipboyColors.secondary,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        SettingsSectionHeader(
+            title = if (isEnglish) "FOCUS & GAMIFICATION" else "FOKUS & GAMIFICATION",
+            color = pipboyColors.primary
+        )
+
+        PipboyButton(
+            text = if (isEnglish) "Reopen daily energy check-in" else "Tages-Energie-Check-in erneut öffnen",
+            onClick = onReopenDailyCheckin,
+            modifier = Modifier.fillMaxWidth(),
+            isSecondary = true
+        )
+
         PipboyButton(
             text = strings.tutorialStart,
             onClick = {
@@ -181,6 +340,11 @@ fun SettingsScreen(
             },
             modifier = Modifier.fillMaxWidth(),
             isSecondary = true
+        )
+
+        SettingsSectionHeader(
+            title = if (isEnglish) "DATA & BACKUP" else "DATEN & BACKUP",
+            color = pipboyColors.primary
         )
 
         PipboyCard(
@@ -422,6 +586,11 @@ fun SettingsScreen(
                 style = PipboyTypography.bodyMedium,
                 color = pipboyColors.primary
             )
+            Text(
+                text = if (isEnglish) "Backup folder: Documents/PipboyEnergy" else "Backup-Ordner: Dokumente/PipboyEnergy",
+                style = PipboyTypography.labelSmall,
+                color = pipboyColors.textDim
+            )
             Spacer(modifier = Modifier.height(8.dp))
             PipboyButton(
                 text = strings.exportJsonButton,
@@ -439,6 +608,16 @@ fun SettingsScreen(
                 isSecondary = true
             )
         }
+
+        SettingsSectionHeader(
+            title = if (isEnglish) "INFO & SYSTEM" else "INFO & SYSTEM",
+            color = pipboyColors.primary
+        )
+        Text(
+            text = if (isEnglish) "Version ${com.example.pipboyenergy.BuildConfig.VERSION_NAME}" else "Version ${com.example.pipboyenergy.BuildConfig.VERSION_NAME}",
+            style = PipboyTypography.bodyMedium,
+            color = pipboyColors.textDim
+        )
 
         // Emergency Crisis Hotlines Section (Country-Specific & 24/7 Free)
         PipboyCard(
@@ -522,7 +701,7 @@ fun SettingsScreen(
 
         PipboyButton(
             text = strings.clearDataButton,
-            onClick = onClearData,
+            onClick = { showClearDataConfirmDialog = true },
             modifier = Modifier.fillMaxWidth(),
             isWarning = true
         )
@@ -615,6 +794,50 @@ fun SettingsScreen(
                         onClick = { exportResultMessage = null },
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+            }
+        }
+    }
+
+    if (showClearDataConfirmDialog) {
+        Dialog(onDismissRequest = { showClearDataConfirmDialog = false }) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(pipboyColors.surface)
+                    .border(2.dp, pipboyColors.warning)
+                    .padding(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DialogHeader(
+                        title = if (isEnglish) "RESET ALL DATA?" else "ALLE DATEN ZURÜCKSETZEN?",
+                        onClose = { showClearDataConfirmDialog = false },
+                        isEnglish = isEnglish
+                    )
+                    Text(
+                        text = if (isEnglish) "This permanently deletes quests, logs, profile and settings." else "Dies löscht Aufgaben, Einträge, Profil und Einstellungen dauerhaft.",
+                        style = PipboyTypography.bodyMedium,
+                        color = pipboyColors.primary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        PipboyButton(
+                            text = strings.cancel,
+                            onClick = { showClearDataConfirmDialog = false },
+                            isSecondary = true
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        PipboyButton(
+                            text = strings.clearDataButton,
+                            onClick = {
+                                showClearDataConfirmDialog = false
+                                onClearData()
+                            },
+                            isWarning = true
+                        )
+                    }
                 }
             }
         }

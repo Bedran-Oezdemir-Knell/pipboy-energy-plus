@@ -101,7 +101,15 @@ enum class PerkCondition {
     STR_LEVEL_THREE,
     INT_LEVEL_THREE,
     CHA_LEVEL_THREE,
-    END_LEVEL_THREE
+    END_LEVEL_THREE,
+    QUESTS_FIVE_COMPLETED,
+    LEVEL_TEN_REACHED,
+    CAPS_EARNED_100,
+    MOOD_LOGGED,
+    JOURNAL_WRITTEN,
+    STIMPAK_USED,
+    RADAWAY_USED,
+    GENERAL_ACHIEVEMENT
 }
 
 data class Perk(
@@ -111,78 +119,20 @@ data class Perk(
     val descriptionDe: String,
     val descriptionEn: String,
     val condition: PerkCondition,
-    val isUnlocked: Boolean = false
+    val isUnlocked: Boolean = false,
+    val itemRewardTitleDe: String? = null,
+    val itemRewardTitleEn: String? = null
 )
 
-val PIPBOY_PERK_CATALOG = listOf(
-    Perk(
-        id = "first_quest",
-        titleDe = "ERSTER SCHRITT",
-        titleEn = "FIRST STEP",
-        descriptionDe = "Schließe eine Quest ab.",
-        descriptionEn = "Complete a quest.",
-        condition = PerkCondition.QUEST_COMPLETED
-    ),
-    Perk(
-        id = "daily_checkin",
-        titleDe = "STATUS GEPRÜFT",
-        titleEn = "STATUS CHECKED",
-        descriptionDe = "Bestätige deinen täglichen Check-in.",
-        descriptionEn = "Complete a daily check-in.",
-        condition = PerkCondition.DAILY_CHECKIN_COMPLETED
-    ),
-    Perk(
-        id = "first_reward",
-        titleDe = "GUT VERSORGT",
-        titleEn = "WELL SUPPLIED",
-        descriptionDe = "Löse deine erste Belohnung ein.",
-        descriptionEn = "Claim your first reward.",
-        condition = PerkCondition.REWARD_CLAIMED
-    ),
-    Perk(
-        id = "level_five",
-        titleDe = "ERFAHRENER BEWOHNER",
-        titleEn = "SEASONED DWELLER",
-        descriptionDe = "Erreiche Level 5.",
-        descriptionEn = "Reach level 5.",
-        condition = PerkCondition.LEVEL_FIVE_REACHED
-    ),
-    Perk(
-        id = "str_level_three",
-        titleDe = "KRAFTPAKET",
-        titleEn = "POWERHOUSE",
-        descriptionDe = "Erreiche STR-Level 3.",
-        descriptionEn = "Reach STR level 3.",
-        condition = PerkCondition.STR_LEVEL_THREE
-    ),
-    Perk(
-        id = "int_level_three",
-        titleDe = "TAKTIKER",
-        titleEn = "TACTICIAN",
-        descriptionDe = "Erreiche INT-Level 3.",
-        descriptionEn = "Reach INT level 3.",
-        condition = PerkCondition.INT_LEVEL_THREE
-    ),
-    Perk(
-        id = "cha_level_three",
-        titleDe = "DIPLOMAT",
-        titleEn = "DIPLOMAT",
-        descriptionDe = "Erreiche CHA-Level 3.",
-        descriptionEn = "Reach CHA level 3.",
-        condition = PerkCondition.CHA_LEVEL_THREE
-    ),
-    Perk(
-        id = "end_level_three",
-        titleDe = "ÜBERLEBENSKÜNSTLER",
-        titleEn = "SURVIVOR",
-        descriptionDe = "Erreiche END-Level 3.",
-        descriptionEn = "Reach END level 3.",
-        condition = PerkCondition.END_LEVEL_THREE
-    )
-)
-
-fun buildPerkList(unlockedIds: Set<String>): List<Perk> =
-    PIPBOY_PERK_CATALOG.map { it.copy(isUnlocked = it.id in unlockedIds) }
+fun buildPerkList(unlockedIds: Set<String>, activeIds: List<String>? = null): List<Perk> {
+    val baseList = if (activeIds != null && activeIds.isNotEmpty()) {
+        val perkMap = PIPBOY_PERK_CATALOG.associateBy { it.id }
+        activeIds.mapNotNull { perkMap[it] }
+    } else {
+        PIPBOY_PERK_CATALOG
+    }
+    return baseList.map { it.copy(isUnlocked = it.id in unlockedIds) }
+}
 
 enum class PlannerDay(
     val shortName: String,
@@ -243,6 +193,7 @@ data class Quest(
     val description: String = "",
     val category: QuestCategory = QuestCategory.HOUSEHOLD,
     val targetDays: Set<PlannerDay> = setOf(PlannerDay.MONTAG),
+    val targetDateString: String = "",
     val weekInterval: Int = 1,
     val timeOfDay: TimeOfDay = TimeOfDay.JEDERZEIT,
     val timeSlot: QuestTimeSlot = QuestTimeSlot.ANYTIME,
@@ -417,5 +368,27 @@ enum class VaultBoyStatus(
             hp <= 70 -> STABLE
             else -> GREAT
         }
+    }
+}
+
+fun plannerDayFromDateStr(dateStr: String): PlannerDay {
+    return try {
+        val cleanDate = dateStr.trim()
+        val pattern = if (cleanDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) "yyyy-MM-dd" else "dd.MM.yyyy"
+        val sdf = java.text.SimpleDateFormat(pattern, java.util.Locale.ROOT).apply { isLenient = false }
+        val date = sdf.parse(cleanDate) ?: java.util.Date()
+        val cal = java.util.Calendar.getInstance().apply { time = date }
+        val dow = cal.get(java.util.Calendar.DAY_OF_WEEK)
+        when (dow) {
+            java.util.Calendar.MONDAY -> PlannerDay.MONTAG
+            java.util.Calendar.TUESDAY -> PlannerDay.DIENSTAG
+            java.util.Calendar.WEDNESDAY -> PlannerDay.MITTWOCH
+            java.util.Calendar.THURSDAY -> PlannerDay.DONNERSTAG
+            java.util.Calendar.FRIDAY -> PlannerDay.FREITAG
+            java.util.Calendar.SATURDAY -> PlannerDay.SAMSTAG
+            else -> PlannerDay.SONNTAG
+        }
+    } catch (_: Exception) {
+        PlannerDay.MONTAG
     }
 }
